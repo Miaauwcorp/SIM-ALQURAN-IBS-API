@@ -2,12 +2,22 @@
 <html lang="id">
 
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Murojaah IBS</title>
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="google-site-verification" content="-sj41DUUTHg0cG_cAuSLB9XlCzvGmKoimBJfODe5uVY" />
+  <meta name="description" content="SIM Murojaah IBS Riau - Sistem Informasi Manajemen Hafalan Al-Qur'an untuk Santri Kelas 6 IBS Riau." />
+  <title>SIM MUROJAAH IBS RIAU</title>
+
+  <!-- PWA -->
+  <meta name="theme-color" content="#15803d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="SIM MUROJAAH IBS" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <link rel="manifest" href="./manifest.webmanifest?v=20261210-v33" />
+  <link rel="icon" href="./icon-192-v11.png?v=20261210-v33" />
+  <link rel="apple-touch-icon" href="./icon-192-v11.png?v=20261210-v33" />
 
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -16,9 +26,69 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0"></script>
+
+  <script>
+  window.SIM_PWA_VERSION = "20261210-v33";
+  window.SIM_GAS_URL = "https://script.google.com/macros/s/AKfycbxv29VDLzUWt-J6rEL-KcqylOGqilnPiijfibo-xj6mX7Pu3kAz6l1av9OkMddtX_Kw-Q/exec";
+
+  (function handlePublicRoutesBeforeBoot() {
+    const params = new URLSearchParams(window.location.search);
+
+    // 1. Route verifikasi laporan publik (masih dirender GAS doGet)
+    if (String(params.get("laporanToken") || "").trim() !== "") {
+      window.location.replace(window.SIM_GAS_URL + window.location.search);
+      return;
+    }
+
+    // 2. Route QR rapor santri -> redirect ke Portal Santri
+    if (!params.has("raporToken")) return;
+
+    const SANTRI_PORTAL_URL = "https://santri.miaauwcorp.my.id/";
+    const QR_CACHE_KEY = "sim_qr_token_santri_v1";
+    const QR_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+    const token = String(params.get("raporToken") || "").trim();
+
+    if (!token) {
+      window.location.replace(SANTRI_PORTAL_URL);
+      return;
+    }
+
+    try {
+      const map = JSON.parse(localStorage.getItem(QR_CACHE_KEY) || "{}");
+      const entry = map && map[token];
+      if (entry && entry.id && (Date.now() - Number(entry.ts || 0)) < QR_CACHE_TTL_MS) {
+        window.location.replace(SANTRI_PORTAL_URL + "?id=" + encodeURIComponent(entry.id) + "&from=qr");
+        return;
+      }
+    } catch (_) {}
+
+    document.documentElement.style.visibility = "hidden";
+    fetch(window.SIM_GAS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "santri_portal_resolve_token", raporToken: token }),
+      redirect: "follow"
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res && res.success && res.santriId) {
+          try {
+            const map = JSON.parse(localStorage.getItem(QR_CACHE_KEY) || "{}");
+            map[token] = { id: res.santriId, ts: Date.now() };
+            localStorage.setItem(QR_CACHE_KEY, JSON.stringify(map));
+          } catch (_) {}
+          window.location.replace(SANTRI_PORTAL_URL + "?id=" + encodeURIComponent(res.santriId) + "&from=qr");
+          return;
+        }
+        window.location.replace(window.SIM_GAS_URL + window.location.search);
+      })
+      .catch(() => {
+        window.location.replace(window.SIM_GAS_URL + window.location.search);
+      });
+  })();
+</script>
 
   <style>
     :root {
@@ -10957,39 +11027,6 @@ html[data-bs-theme="dark"] #login-page .sso-hint a:hover {
         margin-bottom: 12px !important;
       }
     }
-
-    /* Pastikan konten mobile tidak menyisakan ruang sidebar */
-    // @media (max-width: 768px) {
-    //  .content,
-    //  .content.toggled,
-    //  .content.content-collapsed {
-    //    margin-left: 0 !important;
-    //    width: 100% !important;
-    //    max-width: 100% !important;
-    //  }
-
-    //  .sidebar {
-    //    transform: translateX(-100%);
-    //  }
-
-    //  .sidebar.show {
-    //    transform: translateX(0);
-    //  }
-    // }
-
-    /* Tombol SweetAlert boleh turun baris pada layar sempit */
-    // @media (max-width: 576px) {
-    // .swal2-actions {
-    //   flex-wrap: wrap !important;
-    // }
-    // }
-
-    /* Hindari hover kartu tertahan pada perangkat sentuh */
-    // @media (hover: none), (pointer: coarse) {
-    // .card:hover {
-    //   transform: none !important;
-    //  }
-    // }
   </style>
 
   <!--
@@ -11219,6 +11256,7 @@ html[data-bs-theme="dark"] #login-page .sso-hint a:hover {
       }
     }
   </style>
+
 
 </head>
 
@@ -11734,9 +11772,9 @@ html[data-bs-theme="dark"] #login-page .sso-hint a:hover {
             <div class="modern-stat-card success h-100">
               <div class="stat-icon"><i class="fas fa-circle-check"></i></div>
               <h2 class="mb-1 fw-bold stat-value" id="dash-tuntas">0</h2>
-              <div class="dashboard-stat-label" id="dash-tuntas-label">Tuntas ≥ 3 Halaman</div>
-              <small class="dashboard-stat-subtitle" id="dash-tuntas-subtitle">Santri yang tuntas 7 hari
-                terakhir</small>
+  <div class="dashboard-stat-label" id="dash-tuntas-label">Tuntas ≥ 3 Halaman</div>
+<small class="dashboard-stat-subtitle" id="dash-tuntas-subtitle">Santri yang tuntas 7 hari
+  terakhir</small>
             </div>
           </div>
 
@@ -13056,8 +13094,8 @@ html[data-bs-theme="dark"] #login-page .sso-hint a:hover {
                 <div class="app-settings-preview-card app-settings-preview-dashboard">
                   <div class="small text-white-50 mb-1">Contoh ringkasan</div>
                   <div class="display-6 fw-bold mb-2">12</div>
-                  <div class="dashboard-stat-label" id="dash-tuntas-label">Tuntas ≥ 3 Halaman</div>
-                  <small class="dashboard-stat-subtitle" id="dash-tuntas-subtitle">Santri yang tuntas 7 hari
+                  <div class="dashboard-stat-label" id="app-preview-dashboard-title">Tuntas ≥ 3 Halaman</div>
+                  <small class="dashboard-stat-subtitle" id="app-preview-dashboard-subtitle">Santri yang tuntas 7 hari
                     terakhir</small>
                 </div>
               </div>
@@ -14749,237 +14787,115 @@ html[data-bs-theme="dark"] #login-page .sso-hint a:hover {
     </div>
   </div>
 
-  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
   <script>
-    /*
- * KONFIGURASI GITHUB PAGES
- * Tempel URL deployment Google Apps Script yang berakhiran /exec.
- * Contoh: https://script.google.com/macros/s/AKfycb.../exec
- */
-const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyslUaq6K_uMVHNniOCDsXfC7h0cbnqcpircSII_lPJK_5Iaegom7CyQ6ASadGcDVA/exec";
+const CONFIG = {
+  API_URL: window.SIM_GAS_URL,
+  RPC_TIMEOUT_MS: 60000
+};
 
-/*
- * Parameter deep-link dibaca dari URL GitHub Pages, bukan dari HtmlService.
- * Contoh: ?page=detail-santri&nama=Nama%20Santri
- */
-const SIM_PAGE_PARAMS = new URLSearchParams(window.location.search);
-const INITIAL_PAGE = SIM_PAGE_PARAMS.get("page") || "";
-const INITIAL_NAMA = SIM_PAGE_PARAMS.get("nama") || "";
-const INITIAL_TGL_AWAL = SIM_PAGE_PARAMS.get("tglAwal") || "";
-const INITIAL_TGL_AKHIR = SIM_PAGE_PARAMS.get("tglAkhir") || "";
+const __urlParams = new URLSearchParams(window.location.search);
+const __quickRoutes = {
+  input: "input",
+  rekap: "laporan",
+  laporan: "laporan",
+  santri: "progress-santri",
+  dashboard: "dashboard",
+  detailSantri: "detail-santri",
+  "detail-santri": "detail-santri",
+  detailMuhafizh: "detail-muhafizh",
+  "detail-muhafizh": "detail-muhafizh"
+};
+const __rawPage = (__urlParams.get("page") || __urlParams.get("menu") || "").trim();
+
+const WEB_APP_URL = CONFIG.API_URL;
+const INITIAL_PAGE = __quickRoutes[__rawPage] || __rawPage;
+const INITIAL_NAMA = __urlParams.get("nama") || "";
+const INITIAL_TGL_AWAL = __urlParams.get("tglAwal") || "";
+const INITIAL_TGL_AKHIR = __urlParams.get("tglAkhir") || "";
 const INITIAL_GOOGLE_SSO_RESULT = null;
 
-/*
- * Kompatibilitas google.script.run untuk halaman GitHub Pages.
- * UI tetap dimuat langsung dari index.html GitHub Pages.
- * Iframe dibuat tersembunyi hanya sebagai transport postMessage ke Apps Script,
- * karena endpoint ContentService Apps Script tidak menyediakan CORS untuk fetch.
- */
-(function installGoogleScriptRunBridge() {
-  var googleGlobal = window.google || {};
-  window.google = googleGlobal;
-  googleGlobal.script = googleGlobal.script || {};
+(function installGasRpcShim() {
+  if (window.google && window.google.script && window.google.script.run) return;
 
-  function makeRequestId() {
+  async function invokeGasRpc(fn, args) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CONFIG.RPC_TIMEOUT_MS);
     try {
-      if (window.crypto && typeof window.crypto.randomUUID === "function") {
-        return window.crypto.randomUUID();
-      }
-    } catch (err) {}
-    return "simrpc_" + Date.now() + "_" + Math.random().toString(36).slice(2);
-  }
-
-  function isAppsScriptOrigin(origin) {
-    return origin === "https://script.google.com" ||
-      origin === "https://script.googleusercontent.com" ||
-      origin === "https://googleusercontent.com" ||
-      /^https:\/\/[^/]+\.googleusercontent\.com$/i.test(String(origin || ""));
-  }
-
-  function callAppsScript(methodName, args, handlers) {
-    handlers = handlers || {};
-
-    if (
-      !WEB_APP_URL ||
-      WEB_APP_URL.indexOf("PASTE_YOUR_APPS_SCRIPT_WEB_APP_EXEC_URL_HERE") !== -1
-    ) {
-      var configError = new Error(
-        "URL Web App Google Apps Script belum diisi pada variabel WEB_APP_URL di index.html."
-      );
-      if (typeof handlers.failure === "function") {
-        handlers.failure(configError, handlers.userObject);
-      } else {
-        console.error(configError);
-      }
-      return;
-    }
-
-    var requestId = makeRequestId();
-    var frameName = "sim_gas_rpc_" + requestId.replace(/[^A-Za-z0-9_]/g, "");
-    var iframe = document.createElement("iframe");
-    iframe.name = frameName;
-    iframe.title = "Koneksi API";
-    iframe.setAttribute("aria-hidden", "true");
-    iframe.tabIndex = -1;
-    iframe.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden;";
-
-    var form = document.createElement("form");
-    form.method = "POST";
-    form.action = WEB_APP_URL;
-    form.target = frameName;
-    form.acceptCharset = "UTF-8";
-    form.style.display = "none";
-
-    var input = document.createElement("input");
-    input.type = "hidden";
-    input.name = "rpcPayload";
-    input.value = JSON.stringify({
-      type: "SIM_GAS_RPC",
-      requestId: requestId,
-      method: String(methodName || ""),
-      args: Array.isArray(args) ? args : []
-    });
-    form.appendChild(input);
-
-    var finished = false;
-    var timeoutId = null;
-
-    function cleanup() {
-      window.removeEventListener("message", onMessage);
-      if (timeoutId) window.clearTimeout(timeoutId);
-      if (form.parentNode) form.parentNode.removeChild(form);
-      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-    }
-
-    function fail(message) {
-      if (finished) return;
-      finished = true;
-      cleanup();
-      var error = message instanceof Error ? message : new Error(String(message || "Permintaan Apps Script gagal."));
-      if (typeof handlers.failure === "function") {
-        handlers.failure(error, handlers.userObject);
-      } else {
-        console.error(error);
-      }
-    }
-
-    function onMessage(event) {
-      var response = event && event.data;
-      if (!response || response.type !== "SIM_GAS_RPC_RESPONSE") return;
-      if (response.requestId !== requestId) return;
-
-      /*
-       * Apps Script dapat memakai origin script.google.com atau
-       * script.googleusercontent.com setelah redirect.
-       */
-      if (!isAppsScriptOrigin(event.origin) && event.origin !== "null") return;
-
-      finished = true;
-      cleanup();
-
-      if (response.ok) {
-        if (typeof handlers.success === "function") {
-          try {
-            handlers.success(response.result, handlers.userObject);
-          } catch (callbackError) {
-            console.error("Callback sukses Apps Script gagal:", callbackError);
-          }
-        }
-      } else if (typeof handlers.failure === "function") {
-        var error = new Error(response.error || "Apps Script mengembalikan kesalahan.");
-        handlers.failure(error, handlers.userObject);
-      } else {
-        console.error("Apps Script RPC error:", response.error);
-      }
-    }
-
-    window.addEventListener("message", onMessage);
-    document.body.appendChild(iframe);
-    document.body.appendChild(form);
-
-    timeoutId = window.setTimeout(function () {
-      fail(new Error(
-        "Koneksi ke Google Apps Script timeout. Periksa URL /exec, deployment Web App, dan izin akses Anyone."
-      ));
-    }, 60000);
-
-    try {
-      form.submit();
-    } catch (submitError) {
-      fail(submitError);
-    }
-  }
-
-  function createRunner(handlers) {
-    handlers = Object.assign({}, handlers || {});
-    var runnerTarget = function () {};
-
-    return new Proxy(runnerTarget, {
-      get: function (_target, property) {
-        if (property === "withSuccessHandler") {
-          return function (callback) {
-            return createRunner(Object.assign({}, handlers, {
-              success: typeof callback === "function" ? callback : null
-            }));
-          };
-        }
-
-        if (property === "withFailureHandler") {
-          return function (callback) {
-            return createRunner(Object.assign({}, handlers, {
-              failure: typeof callback === "function" ? callback : null
-            }));
-          };
-        }
-
-        if (property === "withUserObject") {
-          return function (userObject) {
-            return createRunner(Object.assign({}, handlers, {
-              userObject: userObject
-            }));
-          };
-        }
-
-        if (property === "then") return undefined;
-        if (property === "toString") return function () { return "[Google Apps Script RPC bridge]"; };
-        if (property === Symbol.toStringTag) return "GoogleScriptRunner";
-
-        return function () {
-          callAppsScript(String(property), Array.prototype.slice.call(arguments), handlers);
-        };
-      }
-    });
-  }
-
-  googleGlobal.script.run = createRunner();
-
-  /*
-   * Pengganti google.script.url.getLocation() untuk URL GitHub Pages.
-   */
-  googleGlobal.script.url = googleGlobal.script.url || {};
-  googleGlobal.script.url.getLocation = function (callback) {
-    if (typeof callback !== "function") return;
-
-    var parameter = {};
-    var parameters = {};
-    var searchParams = new URLSearchParams(window.location.search || "");
-
-    searchParams.forEach(function (value, key) {
-      parameter[key] = value;
-      if (!parameters[key]) parameters[key] = [];
-      parameters[key].push(value);
-    });
-
-    window.setTimeout(function () {
-      callback({
-        parameter: parameter,
-        parameters: parameters,
-        hash: window.location.hash || ""
+      const res = await fetch(CONFIG.API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "gas_rpc", fn: fn, args: args }),
+        redirect: "follow",
+        signal: controller.signal
       });
-    }, 0);
+      const text = await res.text();
+      let json;
+      try { json = JSON.parse(text); } catch (_) {
+        throw new Error("Respons server tidak valid (bukan JSON).");
+      }
+      if (!json || json.__rpcOk !== true) {
+        throw new Error((json && json.message) || "Permintaan ke server gagal.");
+      }
+      return json.data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function createRunner(state) {
+    return new Proxy({}, {
+      get(_, prop) {
+        if (prop === "withSuccessHandler") {
+          return (cb) => createRunner({ ...state, onSuccess: cb });
+        }
+        if (prop === "withFailureHandler") {
+          return (cb) => createRunner({ ...state, onFailure: cb });
+        }
+        if (prop === "withUserObject") {
+          return (obj) => createRunner({ ...state, userObject: obj });
+        }
+        if (typeof prop === "string") {
+          return function (...args) {
+            invokeGasRpc(prop, args)
+              .then((data) => {
+                if (typeof state.onSuccess === "function") {
+                  state.onSuccess(data, state.userObject);
+                }
+              })
+              .catch((err) => {
+                if (typeof state.onFailure === "function") {
+                  state.onFailure(err, state.userObject);
+                } else {
+                  console.error("[GAS RPC Error]", prop, err);
+                }
+              });
+          };
+        }
+      }
+    });
+  }
+
+  window.google = window.google || {};
+  window.google.script = {
+    run: createRunner({}),
+    url: {
+      getLocation(cb) {
+        const parameter = {};
+        const parameters = {};
+        const sp = new URLSearchParams(window.location.search);
+        sp.forEach((v, k) => {
+          if (!(k in parameter)) parameter[k] = v;
+          if (!parameters[k]) parameters[k] = [];
+          parameters[k].push(v);
+        });
+        if (typeof cb === "function") {
+          cb({ hash: window.location.hash.replace(/^#/, ""), parameter, parameters });
+        }
+      }
+    }
   };
 })();
 
@@ -15412,66 +15328,6 @@ function simMarkHeartbeatSentNow() {
       Swal.close();
     }
 
-    function clearProgressPageLoadingTimer() {
-      if (progressPageLoadingTimer) {
-        clearInterval(progressPageLoadingTimer);
-        progressPageLoadingTimer = null;
-      }
-    }
-
-    function updateProgressPageLoading(percent, label = '') {
-      const safePercent = clampLoadingPercent(percent);
-      const fill = document.getElementById('progress-page-loading-fill');
-      const percentEl = document.getElementById('progress-page-loading-percent');
-      const textEl = document.getElementById('progress-page-loading-text');
-
-      if (fill) fill.style.width = `${safePercent}%`;
-      if (percentEl) percentEl.innerText = `${safePercent}%`;
-      const statPercentEl = document.getElementById('progress-loading-stat-percent');
-      if (statPercentEl) statPercentEl.innerText = `${safePercent}%`;
-      if (textEl && label) textEl.innerText = label;
-    }
-
-    function startProgressPageLoading(label = 'Memuat data progres santri...') {
-      clearProgressPageLoadingTimer();
-
-      const cards = document.getElementById('progress-cards');
-      if (cards) {
-        cards.innerHTML = `
-          <div class="col-12">
-            <div class="progress-empty-state">
-              <div class="progress-page-loader">
-                <div class="progress-page-loader-title">Memuat Progres Santri</div>
-                <div class="progress-track">
-                  <div class="progress-fill" id="progress-page-loading-fill" style="width:1%"></div>
-                </div>
-                <div class="progress-percent" id="progress-page-loading-percent">1%</div>
-                <p class="progress-page-loader-text" id="progress-page-loading-text">${escapeHtml(label)}</p>
-              </div>
-            </div>
-          </div>
-        `;
-      }
-
-      let percent = 1;
-      updateProgressPageLoading(percent, label);
-      progressPageLoadingTimer = setInterval(() => {
-        const step = percent < 30 ? 7 : percent < 70 ? 4 : 2;
-        percent = Math.min(96, percent + step);
-        updateProgressPageLoading(percent);
-      }, 170);
-    }
-
-    function finishProgressPageLoading(label = 'Data progres selesai dimuat') {
-      clearProgressPageLoadingTimer();
-      updateProgressPageLoading(100, label);
-      return new Promise(resolve => setTimeout(resolve, 180));
-    }
-
-    function stopProgressPageLoading() {
-      clearProgressPageLoadingTimer();
-    }
-
     function buildSkeletonRows(colCount, rowCount = 5) {
       let html = '';
       for (let i = 0; i < rowCount; i++) {
@@ -15484,10 +15340,6 @@ function simMarkHeartbeatSentNow() {
       return html;
     }
 
-    function showRiwayatLoginSkeleton() {
-      const el = document.getElementById('list-riwayat-login');
-      if (el) el.innerHTML = buildSkeletonRows(3, 6);
-    }
 
     function showRiwayatInputSkeleton() {
       const el = document.getElementById('list-riwayat-input');
@@ -15518,12 +15370,6 @@ function simMarkHeartbeatSentNow() {
       const el = document.getElementById('list-rekap');
       if (el) el.innerHTML = buildSkeletonRows(6, 6);
     }
-
-    function showDetailSantriSkeleton() {
-      const el = document.getElementById('detail-data-setoran');
-      if (el) el.innerHTML = buildSkeletonRows(8, 6);
-    }
-
 
     // Toggle Sidebar
     function applySidebarCollapsedState(collapsed) {
@@ -15732,71 +15578,20 @@ function simWaitDeviceInfoReady(timeoutMs) {
   });
 }
 
-/*
- * Pengambilan metadata jaringan dilakukan langsung dari browser.
- * Tidak lagi memuat halaman bridge Apps Script di iframe.
- */
-function bootNetworkBridge() {
-  if (window.__SIM_NETWORK_BRIDGE_BOOTED) return;
-  window.__SIM_NETWORK_BRIDGE_BOOTED = true;
+window.addEventListener("message", function (event) {
+  var msg = event.data || {};
+  if (!msg || msg.type !== "SIM_NETWORK_INFO") return;
 
+  var data = msg.data || {};
   var ctx = window.__SIM_CLIENT_NETWORK_CONTEXT || {};
 
-  try {
-    ctx.timezone = ctx.timezone ||
-      (Intl.DateTimeFormat().resolvedOptions().timeZone || "");
-  } catch (err) {}
+  if (data.ip) ctx.ip = simMetaSafe(data.ip);
+  if (data.ipLocation) ctx.ipLocation = simMetaSafe(data.ipLocation);
+  if (data.isp) ctx.isp = simMetaSafe(data.isp);
+  if (data.timezone) ctx.timezone = simMetaSafe(data.timezone);
 
   window.__SIM_CLIENT_NETWORK_CONTEXT = ctx;
-
-  function applyIpApi(data) {
-    data = data || {};
-    if (data.ip) ctx.ip = simMetaSafe(data.ip);
-
-    var locationParts = [];
-    if (data.city) locationParts.push(simMetaSafe(data.city));
-    if (data.region) locationParts.push(simMetaSafe(data.region));
-    if (data.country_name) locationParts.push(simMetaSafe(data.country_name));
-    if (locationParts.length) ctx.ipLocation = locationParts.join(", ");
-
-    if (data.org) ctx.isp = simMetaSafe(data.org);
-    else if (data.asn) ctx.isp = simMetaSafe(data.asn);
-
-    if (data.timezone) ctx.timezone = simMetaSafe(data.timezone);
-    window.__SIM_CLIENT_NETWORK_CONTEXT = ctx;
-  }
-
-  function fallbackIpOnly() {
-    fetch("https://api.ipify.org?format=json", { cache: "no-store" })
-      .then(function (response) {
-        if (!response.ok) throw new Error("IP lookup gagal.");
-        return response.json();
-      })
-      .then(function (data) {
-        if (data && data.ip) ctx.ip = simMetaSafe(data.ip);
-        window.__SIM_CLIENT_NETWORK_CONTEXT = ctx;
-      })
-      .catch(function () {
-        window.__SIM_CLIENT_NETWORK_CONTEXT = ctx;
-      });
-  }
-
-  fetch("https://ipapi.co/json/", { cache: "no-store" })
-    .then(function (response) {
-      if (!response.ok) throw new Error("IP metadata tidak tersedia.");
-      return response.json();
-    })
-    .then(applyIpApi)
-    .catch(fallbackIpOnly);
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", bootNetworkBridge);
-} else {
-  bootNetworkBridge();
-}
-
-setTimeout(bootNetworkBridge, 800);
+});
 
    function saveLoginSession(data) {
   data = data || {};
@@ -15993,13 +15788,6 @@ forceChangePassword:
       }
     }
 
-    function sendHiddenHeartbeatOnce() {
-      const now = Date.now();
-      if (now - lastHiddenHeartbeatAt < HIDDEN_HEARTBEAT_THROTTLE_MS) return;
-
-      lastHiddenHeartbeatAt = now;
-      sendLifecycleBeacon("heartbeat");
-    }
 
     function handlePageHideLifecycle() {
   // Refresh/tutup tab BUKAN logout.
@@ -17172,7 +16960,7 @@ window.addEventListener("message", function (event) {
       if (!res) return;
 
       try {
-        if (window.history) window.history.replaceState(null, document.title, window.location.pathname);
+        if (window.history && WEB_APP_URL) window.history.replaceState(null, document.title, WEB_APP_URL);
       } catch (err) {
         console.warn("Tidak bisa membersihkan URL callback SSO:", err);
       }
@@ -17419,112 +17207,6 @@ const SIM_PWA_AUTH_STORAGE_KEYS_CLIENT = [
 ];
 
 let SIM_PWA_AUTH_BRIDGE_TOKEN = "";
-
-function simResolveAuthBridgeToken() {
-  return new Promise(function (resolve) {
-    let finished = false;
-    let timeoutId = null;
-
-    function finish(value) {
-      if (finished) return;
-
-      finished = true;
-
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-        timeoutId = null;
-      }
-
-      SIM_PWA_AUTH_BRIDGE_TOKEN =
-        String(value || "").trim();
-
-      resolve(SIM_PWA_AUTH_BRIDGE_TOKEN);
-    }
-
-    /*
-     * Fallback untuk browser yang masih meneruskan
-     * parameter ke window.location.search.
-     */
-    try {
-      const directToken =
-        new URLSearchParams(
-          window.location.search || ""
-        ).get("authBridgeToken");
-
-      if (directToken) {
-        finish(directToken);
-        return;
-      }
-    } catch (err) {
-      console.warn(
-        "Token bridge tidak tersedia dari location.search:",
-        err
-      );
-    }
-
-    /*
-     * Cara resmi membaca parameter URL
-     * pada Google Apps Script HTML Service.
-     */
-    timeoutId = setTimeout(function () {
-      console.warn(
-        "Pengambilan token bridge Apps Script timeout."
-      );
-
-      finish("");
-    }, 2500);
-
-    try {
-      if (
-        typeof google !== "undefined" &&
-        google.script &&
-        google.script.url &&
-        typeof google.script.url.getLocation ===
-          "function"
-      ) {
-        google.script.url.getLocation(
-          function (locationData) {
-            let token = "";
-
-            if (
-              locationData &&
-              locationData.parameter
-            ) {
-              token =
-                locationData.parameter
-                  .authBridgeToken || "";
-            }
-
-            if (
-              !token &&
-              locationData &&
-              locationData.parameters &&
-              Array.isArray(
-                locationData.parameters
-                  .authBridgeToken
-              )
-            ) {
-              token =
-                locationData.parameters
-                  .authBridgeToken[0] || "";
-            }
-
-            finish(token);
-          }
-        );
-
-        return;
-      }
-    } catch (err) {
-      console.warn(
-        "google.script.url.getLocation gagal:",
-        err
-      );
-    }
-
-    finish("");
-  });
-}
 
 const SIM_PWA_AUTH_STORAGE_REQUEST_ID =
   "sim_auth_storage_" +
@@ -18133,30 +17815,9 @@ function simPwaFlushAuthStorage() {
   });
 }
 
-simResolveAuthBridgeToken()
-  .then(function (token) {
-    console.log(
-      "[AUTH] Bridge token tersedia:",
-      !!token
-    );
+simPwaMarkAuthStorageReady(); // <-- TAMBAHKAN BARIS INI (baris 17817)
 
-    if (!token) {
-      console.warn(
-        "[AUTH] Token bridge kosong. " +
-        "Penyimpanan Safari dapat menjadi tidak persisten."
-      );
-    }
 
-    simPwaStartAuthStorageHydration();
-  })
-  .catch(function (err) {
-    console.warn(
-      "[AUTH] Gagal menyiapkan bridge:",
-      err
-    );
-
-    simPwaMarkAuthStorageReady();
-  });
 
 /*
  * Safari sering membekukan aplikasi tanpa menjalankan
@@ -18224,15 +17885,6 @@ function bytesToBase64Url(bytes) {
   let binary = "";
   arr.forEach(function (b) { binary += String.fromCharCode(b); });
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function base64UrlToBytes(value) {
-  let text = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
-  while (text.length % 4) text += "=";
-  const binary = atob(text);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
 }
 
 function utf8Bytes(value) {
@@ -18978,27 +18630,97 @@ function simPostToWrapper(message) {
   });
 }
 
-function simRequestPasskeyFromWrapper(type, payload) {
+async function simRequestPasskeyFromWrapper(type, payload) {
+  // Mode langsung di GitHub Pages (tanpa iframe wrapper)
+  if (!window.parent || window.parent === window) {
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+      throw new Error("Browser belum mendukung WebAuthn/passkey.");
+    }
+
+    if (
+      PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable &&
+      !(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())
+    ) {
+      throw new Error(
+        "Biometrik internal perangkat tidak tersedia. Aktifkan fingerprint/face unlock dan kunci layar HP terlebih dahulu."
+      );
+    }
+
+    const toBuf = (b64url) => {
+      const v = String(b64url || "");
+      const b64 = v.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(v.length / 4) * 4, "=");
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    };
+
+    const toB64Url = (buf) => {
+      if (!buf) return "";
+      let bin = "";
+      new Uint8Array(buf).forEach((b) => { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    };
+
+    const serialize = (cred) => {
+      const r = cred.response || {};
+      return {
+        id: cred.id,
+        rawId: toB64Url(cred.rawId),
+        type: cred.type,
+        authenticatorAttachment: cred.authenticatorAttachment || "",
+        response: {
+          clientDataJSON: toB64Url(r.clientDataJSON),
+          attestationObject: toB64Url(r.attestationObject),
+          authenticatorData: toB64Url(r.authenticatorData),
+          signature: toB64Url(r.signature),
+          userHandle: toB64Url(r.userHandle)
+        }
+      };
+    };
+
+    const publicKey = Object.assign({}, payload || {});
+    publicKey.challenge = toBuf(publicKey.challenge);
+
+    if (type === "SIM_PASSKEY_CREATE_REQUEST") {
+      if (publicKey.user && publicKey.user.id) {
+        publicKey.user = Object.assign({}, publicKey.user, { id: toBuf(publicKey.user.id) });
+      }
+      if (Array.isArray(publicKey.excludeCredentials)) {
+        publicKey.excludeCredentials = publicKey.excludeCredentials.map((item) =>
+          Object.assign({}, item, { id: toBuf(item.id) })
+        );
+      }
+      const cred = await navigator.credentials.create({ publicKey });
+      return serialize(cred);
+    }
+
+    if (type === "SIM_PASSKEY_GET_REQUEST") {
+      if (Array.isArray(publicKey.allowCredentials)) {
+        publicKey.allowCredentials = publicKey.allowCredentials.map((item) =>
+          Object.assign({}, item, { id: toBuf(item.id) })
+        );
+      }
+      const cred = await navigator.credentials.get({ publicKey });
+      return serialize(cred);
+    }
+
+    throw new Error("Tipe request biometrik tidak dikenali: " + type);
+  }
+
+  // Fallback jika suatu saat masih dibuka dari dalam iframe wrapper
   return new Promise(function (resolve, reject) {
     const requestId = simCreateRequestId();
 
     const timer = setTimeout(function () {
       delete simPasskeyBridgeRequests[requestId];
-      reject(new Error('Permintaan biometrik timeout. Pastikan wrapper PWA sudah dipatch dan cache PWA sudah dibersihkan.'));
+      reject(new Error("Permintaan biometrik timeout."));
     }, SIM_PASSKEY_BRIDGE_TIMEOUT_MS);
 
-    simPasskeyBridgeRequests[requestId] = {
-      resolve: resolve,
-      reject: reject,
-      timer: timer
-    };
+    simPasskeyBridgeRequests[requestId] = { resolve, reject, timer };
 
     try {
-      simPostToWrapper({
-        type: type,
-        requestId: requestId,
-        payload: payload || {}
-      });
+      simPostToWrapper({ type, requestId, payload: payload || {} });
     } catch (err) {
       clearTimeout(timer);
       delete simPasskeyBridgeRequests[requestId];
@@ -19126,15 +18848,6 @@ async function registerBiometricFromProfile() {
 
   if (!username || !session?.sessionId) {
     Swal.fire('Sesi tidak valid', 'Silakan login ulang sebelum mengaktifkan biometrik.', 'warning');
-    return;
-  }
-
-  if (!window.parent || window.parent === window) {
-    Swal.fire(
-      'Mode PWA diperlukan',
-      'Biometrik harus dijalankan melalui wrapper PWA, bukan langsung dari halaman Apps Script.',
-      'warning'
-    );
     return;
   }
 
@@ -20023,14 +19736,6 @@ if (pageId === "laporan") {
     function goToDashboard() {
       syncServerClock();
       showPage('dashboard');
-    }
-
-    function showSection(sectionId) {
-      document.querySelectorAll('.section-page').forEach(el => {
-        el.style.display = 'none';
-      });
-
-      document.getElementById(sectionId).style.display = 'block';
     }
 
     function setBreadcrumb(items) {
@@ -21073,12 +20778,9 @@ if (
   };
 }
 
-    function handleSubmit(e) {
+   async function handleSubmit(e) {
   e.preventDefault();
-
-  if (document.activeElement) {
-    document.activeElement.blur();
-  }
+  document.activeElement?.blur();
 
   const payload = getQuranSetoranPayloadFromForm();
   const validation = validateQuranSetoranPayload(payload);
@@ -21087,31 +20789,93 @@ if (
     return Swal.fire({
       icon: 'warning',
       title: 'Data belum valid',
-      html: `
-        <div class="text-start">
-          <ul class="mb-0">
-            ${validation.errors.map(err => `<li>${escapeHtml(err)}</li>`).join('')}
-          </ul>
-        </div>
-      `,
+      html: '<ul class="text-start mb-0">' +
+        validation.errors.map(err => '<li>' + escapeHtml(err) + '</li>').join('') +
+        '</ul>',
       confirmButtonText: 'Perbaiki'
     });
   }
 
-  Swal.fire({
-    title: 'Konfirmasi Simpan',
-    text: "Apakah Anda yakin data setoran ini sudah benar?",
+  const batasNilai = { 1: 64, 2: 64, 3: 79, 4: 89, 5: 100 };
+  const halaman = normalizeQuranJmlHalamanNumber(payload.jmlHalaman);
+  const maksimum = batasNilai[halaman];
+  const nilai = Number(payload.nilaiAngka);
+
+  if (maksimum !== undefined && nilai > maksimum) {
+    let nilaiTimer = null;
+    let sisaDetik = 8;
+
+    const pilihan = await Swal.fire({
+      icon: 'warning',
+      title: 'Nilai melebihi batas halaman',
+      text: 'Untuk ' + halaman + ' halaman sekali duduk, nilai maksimal ' +
+        maksimum + '. Nilai yang diisi ' + nilai + ' (' + payload.grade + ').',
+      showCancelButton: true,
+      cancelButtonText: 'Kembali',
+      confirmButtonText: `Tetap Simpan (${sisaDetik}d)`,
+      focusCancel: true,
+      returnFocus: false,
+      allowOutsideClick: false,
+
+      didOpen: () => {
+        const confirmBtn = Swal.getConfirmButton();
+        if (!confirmBtn) return;
+
+        confirmBtn.disabled = true;
+        confirmBtn.style.opacity = '0.55';
+        confirmBtn.style.cursor = 'not-allowed';
+
+        nilaiTimer = setInterval(() => {
+          sisaDetik -= 1;
+
+          if (sisaDetik > 0) {
+            confirmBtn.textContent = `Tetap Simpan (${sisaDetik}d)`;
+          } else {
+            clearInterval(nilaiTimer);
+            nilaiTimer = null;
+            confirmBtn.disabled = false;
+            confirmBtn.style.opacity = '';
+            confirmBtn.style.cursor = '';
+            confirmBtn.textContent = 'Tetap Simpan';
+          }
+        }, 1000);
+      },
+
+      preConfirm: () => {
+        if (sisaDetik > 0) return false;
+        return true;
+      },
+
+      willClose: () => {
+        if (nilaiTimer) {
+          clearInterval(nilaiTimer);
+          nilaiTimer = null;
+        }
+      }
+    });
+
+    if (!pilihan.isConfirmed) {
+      document.getElementById('nilaiSetoran')?.focus();
+      return;
+    }
+
+    return eksekusiSimpan({ ...payload, konfirmasiNilaiHalaman: true });
+  }
+
+  const pilihan = await Swal.fire({
     icon: 'question',
+    title: 'Konfirmasi Simpan',
+    text: 'Apakah Anda yakin data setoran ini sudah benar?',
     showCancelButton: true,
     confirmButtonColor: '#198754',
     cancelButtonColor: '#d33',
     confirmButtonText: 'Ya, Simpan!',
     cancelButtonText: 'Batal'
-  }).then((result) => {
-    if (result.isConfirmed) {
-      eksekusiSimpan(payload);
-    }
   });
+
+  if (pilihan.isConfirmed) {
+    return eksekusiSimpan(payload);
+  }
 }
 
 function simIsDeviceSessionReadyForInput_() {
@@ -21307,30 +21071,24 @@ if (
       `
       : "";
 
+ let overlapTimer = null;
+  let sisaDetik = 30;
+
   Swal.fire({
     icon: "warning",
-
-    title:
-      "Halaman Pernah Diinput",
-
+    title: "Halaman Pernah Diinput",
     html: `
       <div class="text-start setoran-overlap-content">
         <p class="mb-2">
           Sebagian atau seluruh halaman berikut
           sudah pernah diinput untuk
-          <b>${escapeHtml(
-            payload.namaSantri ||
-            "-"
-          )}</b>:
+          <b>${escapeHtml(payload.namaSantri || "-")}</b>:
         </p>
 
         <div class="setoran-overlap-warning">
           <span>Halaman tumpang tindih:</span>
           <strong>
-            ${escapeHtml(
-              overlapPages.join(", ") ||
-              "-"
-            )}
+            ${escapeHtml(overlapPages.join(", ") || "-")}
           </strong>
         </div>
 
@@ -21342,70 +21100,74 @@ if (
         ${historyHtml}
       </div>
     `,
-
     customClass: {
-      container:
-        "swal-setoran-overlap-container",
-      popup:
-        "swal-setoran-overlap-popup",
-      title:
-        "swal-setoran-overlap-title",
-      htmlContainer:
-        "swal-setoran-overlap-html",
-      actions:
-        "swal-setoran-overlap-actions",
-      confirmButton:
-        "swal-setoran-overlap-confirm",
-      cancelButton:
-        "swal-setoran-overlap-cancel"
+      container: "swal-setoran-overlap-container",
+      popup: "swal-setoran-overlap-popup",
+      title: "swal-setoran-overlap-title",
+      htmlContainer: "swal-setoran-overlap-html",
+      actions: "swal-setoran-overlap-actions",
+      confirmButton: "swal-setoran-overlap-confirm",
+      cancelButton: "swal-setoran-overlap-cancel"
     },
-
     buttonsStyling: false,
     heightAuto: false,
     scrollbarPadding: false,
-
     showCancelButton: true,
-
-    confirmButtonText:
-      "Tetap Simpan",
-
-    cancelButtonText:
-      "Periksa Kembali",
-
+    confirmButtonText: `Tetap Simpan (${sisaDetik}d)`,
+    cancelButtonText: "Periksa Kembali",
     reverseButtons: true,
-    allowOutsideClick: false
-  }).then(result => {
-    if (
-      !result.isConfirmed
-    ) {
-      const halamanInput =
-        document.getElementById(
-          "halDetail"
-        );
+    allowOutsideClick: false,
+    focusCancel: true,
 
+    didOpen: () => {
+      const confirmBtn = Swal.getConfirmButton();
+      if (!confirmBtn) return;
+
+      confirmBtn.disabled = true;
+      confirmBtn.style.opacity = "0.55";
+      confirmBtn.style.cursor = "not-allowed";
+
+      overlapTimer = setInterval(() => {
+        sisaDetik -= 1;
+
+        if (sisaDetik > 0) {
+          confirmBtn.textContent = `Tetap Simpan (${sisaDetik}d)`;
+        } else {
+          clearInterval(overlapTimer);
+          overlapTimer = null;
+          confirmBtn.disabled = false;
+          confirmBtn.style.opacity = "";
+          confirmBtn.style.cursor = "";
+          confirmBtn.textContent = "Tetap Simpan";
+        }
+      }, 1000);
+    },
+
+    preConfirm: () => {
+      if (sisaDetik > 0) return false;
+      return true;
+    },
+
+    willClose: () => {
+      if (overlapTimer) {
+        clearInterval(overlapTimer);
+        overlapTimer = null;
+      }
+    }
+  }).then(result => {
+    if (!result.isConfirmed) {
+      const halamanInput = document.getElementById("halDetail");
       if (halamanInput) {
         halamanInput.focus();
       }
-
       return;
     }
 
-    /*
-     * Kirim ulang dengan tanda bahwa muhafizh
-     * sudah melihat dan menyetujui peringatan.
-     */
-    const confirmedPayload =
-      Object.assign(
-        {},
-        payload,
-        {
-          allowRepeatedPages: true
-        }
-      );
+    const confirmedPayload = Object.assign({}, payload, {
+      allowRepeatedPages: true
+    });
 
-    eksekusiSimpan(
-      confirmedPayload
-    );
+    eksekusiSimpan(confirmedPayload);
   });
 
   return;
@@ -22165,6 +21927,27 @@ grade: document.getElementById('grade-hadits').value
           btn.disabled = false;
           text.classList.remove('d-none');
           spinner.classList.add('d-none');
+
+          if (res && res.forceLogout) {
+            closeSwalProgressLoading();
+            if (typeof handleForcedLogoutFromServer === "function") {
+              handleForcedLogoutFromServer(res.message || res.error || "Sesi perangkat sudah tidak aktif.");
+            } else {
+              forceLogoutSessionExpired();
+            }
+            return;
+          }
+
+          if (res && res.retryable) {
+            closeSwalProgressLoading();
+            Swal.fire({
+              icon: "info",
+              title: "Perangkat Sedang Sibuk",
+              text: res.message || "Pencatatan perangkat sedang diproses. Tunggu sebentar lalu coba kembali.",
+              confirmButtonText: "OK"
+            });
+            return;
+          }
 
           finishSwalProgressLoading(res?.success ? 'Setoran hadits berhasil tersimpan' : 'Gagal menyimpan setoran hadits');
 
@@ -24243,83 +24026,6 @@ const sessionText =
       });
     }
 
-    function loadRiwayatInput() {
-      showRiwayatInputSkeleton();
-      showSwalLoading('Memuat riwayat input...', 'Mohon tunggu sebentar');
-
-      google.script.run
-        .withSuccessHandler(data => {
-          hideSwalLoading();
-
-          const rows = Array.isArray(data) ? data : [];
-          let html = "";
-
-          rows.forEach(d => {
-            html += `<tr>
-            <td>${d.waktu || '-'}</td>
-            <td>${d.admin || '-'}</td>
-            <td>${d.santri || '-'}</td>
-            <td>${d.halaman || '-'}</td>
-          </tr>`;
-          });
-
-          document.getElementById('list-riwayat-input').innerHTML = html || `
-          <tr>
-            <td colspan="5" class="text-center text-muted">Belum ada data</td>
-          </tr>
-        `;
-        })
-        .withFailureHandler(err => {
-          hideSwalLoading();
-          document.getElementById('list-riwayat-input').innerHTML = `
-          <tr>
-            <td colspan="6" class="text-center text-danger">
-              Gagal memuat data: ${err?.message || err}
-            </td>
-          </tr>
-        `;
-        })
-        .getRiwayatInput();
-    }
-
-    function loadRiwayatLogin() {
-      showRiwayatLoginSkeleton();
-      showSwalLoading('Memuat riwayat login...', 'Mohon tunggu sebentar');
-
-      google.script.run.withSuccessHandler(data => {
-        hideSwalLoading();
-
-        let html = "";
-        data.forEach(d => {
-          let simpleDevice = "Unknown Device";
-          if (d.device && d.device.includes("(") && d.device.includes(")")) {
-            simpleDevice = d.device.split(')')[0].split('(')[1] || "Unknown Device";
-          }
-
-          html += `<tr>
-          <td>${d.waktu}</td>
-          <td>${d.user}</td>
-          <td><small class="text-muted">${simpleDevice}</small></td>
-        </tr>`;
-        });
-
-        document.getElementById('list-riwayat-login').innerHTML = html || `
-        <tr>
-          <td colspan="3" class="text-center text-muted">Belum ada data</td>
-        </tr>
-      `;
-      }).withFailureHandler(err => {
-        hideSwalLoading();
-        document.getElementById('list-riwayat-login').innerHTML = `
-        <tr>
-          <td colspan="3" class="text-center text-danger">
-            Gagal memuat data: ${err?.message || err}
-          </td>
-        </tr>
-      `;
-      }).getRiwayatLogin();
-    }
-
     // Masukkan di dalam google.script.run.withSuccessHandler
     let rekapKelasFilterOptions = [];
 let rekapKelasFilterSelected = [];
@@ -24585,20 +24291,6 @@ if (!validateRequiredRekapTipe()) return;
       });
     }
 
-    function resetRekapFilters() {
-      const nama = document.getElementById('rekap-filter-nama');
-      if (nama) nama.value = '';
-
-      rekapSortState = {
-        key: "",
-        direction: "asc"
-      };
-
-      filteredRekapData = [...rekapDataCache];
-      updateRekapSortIcons();
-      renderRekapTable(filteredRekapData);
-    }
-
     function renderDetailSetoranTable() {
       const tbody = document.getElementById('detail-data-setoran');
       const info = document.getElementById('detail-data-info');
@@ -24761,23 +24453,6 @@ if (!validateRequiredRekapTipe()) return;
     function kembaliKeLaporan() {
       showPage('laporan');
     }
-
-   function loadSantriFilter() {
- const kelas = getSelectedRekapKelasFilterForBackend();
-
-  google.script.run.withSuccessHandler(function (list) {
-    const select = document.getElementById("filter-santri");
-    if (!select) return;
-
-    let html = '<option value="">Semua Santri</option>';
-
-    (Array.isArray(list) ? list : []).forEach(nama => {
-      html += `<option value="${escapeHtml(nama)}">${escapeHtml(nama)}</option>`;
-    });
-
-    select.innerHTML = html;
-  }).getSantriByKelasForUser(kelas, getActorForMuhafizhClass());
-}
 
     // 3. Fungsi Load Users
 
@@ -25097,90 +24772,6 @@ setTimeout(function () {
       }).withFailureHandler(err => { hideSwalLoading(); Swal.fire('Error', err?.message || String(err), 'error'); }).updateUserGoogleEmail(username, emailGoogle, userData?.username || 'Sistem');
     }
 
-   function loadClassList() {
-  google.script.run.withSuccessHandler(data => {
-    const list = document.getElementById('list-kelas-admin');
-    if (!list) return;
-
-    const kelasDetail = Array.isArray(data?.kelasDetail)
-      ? data.kelasDetail
-      : (data?.kelas || []).map(k => ({
-          nama: k,
-          kelas: k,
-          jenisKelas: '-',
-          status: 'Aktif',
-          urutan: 9999
-        }));
-
-    const kelas = kelasDetail.slice().sort((a, b) => {
-      return Number(a.urutan || 9999) - Number(b.urutan || 9999) ||
-        String(a.nama || a.kelas || '').localeCompare(
-          String(b.nama || b.kelas || ''),
-          'id',
-          { numeric: true }
-        );
-    });
-
-    list.innerHTML = kelas.length ? kelas.map(item => {
-      const nama = item.nama || item.kelas || '';
-      const jenis = item.jenisKelas || item.jenis || '-';
-      const safeNamaForClick = String(nama).replace(/'/g, "\\'");
-
-      const badgeClass = jenis === 'Akhwat'
-        ? 'bg-danger-subtle text-danger'
-        : 'bg-primary-subtle text-primary';
-
-      return `
-        <div class="manage-class-item">
-          <div class="d-flex align-items-center gap-3 min-w-0">
-            <div class="manage-class-item-icon">
-              <i class="fas fa-school"></i>
-            </div>
-            <div class="min-w-0">
-              <div class="fw-bold text-dark text-truncate">${escapeHtml(nama)}</div>
-              <small class="text-muted">Kelas aktif untuk penempatan santri</small>
-              <div class="mt-1">
-                <span class="badge ${badgeClass}">
-                  ${escapeHtml(jenis)}
-                </span>
-              </div>
-            </div>
-          </div>
-          <button
-            class="manage-class-delete"
-            onclick="hapusKelas('${safeNamaForClick}')"
-            title="Hapus kelas"
-          >
-            <i class="fas fa-trash"></i>
-          </button>
-        </div>
-      `;
-    }).join('') : `
-      <div class="manage-empty-state">
-        <i class="fas fa-inbox fs-2 d-block mb-3 text-secondary"></i>
-        <p class="mb-0">Belum ada kelas tersimpan.</p>
-      </div>
-    `;
-
-    const chipWrap = document.getElementById('kelas-summary-chip');
-
-    if (chipWrap) {
-      const preview = kelas.slice(0, 6).map(item => {
-        const nama = item.nama || item.kelas || '';
-        const jenis = item.jenisKelas || '-';
-        return `<span class="class-pill">${escapeHtml(nama)} · ${escapeHtml(jenis)}</span>`;
-      }).join('');
-
-      chipWrap.innerHTML = `
-        <span class="mini-badge">
-          <i class="fas fa-school"></i>${kelas.length} kelas aktif
-        </span>
-        ${preview}
-      `;
-    }
-  }).getMasterData();
-}
-
     function callGoogleScript(functionName, ...args) {
       return new Promise((resolve, reject) => {
         try {
@@ -25200,53 +24791,6 @@ setTimeout(function () {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '');
-    }
-
-    function getProgressHeaderMap(headerRow) {
-      const normalized = Array.isArray(headerRow) ? headerRow.map(normalizeProgressHeader) : [];
-
-      const findIndex = (...aliases) => {
-        const normAliases = aliases.map(normalizeProgressHeader);
-        for (let i = 0; i < normalized.length; i++) {
-          const h = normalized[i];
-          if (normAliases.some(alias => h === alias || h.includes(alias))) return i;
-        }
-        return -1;
-      };
-
-      return {
-        tanggal: findIndex('tanggal', 'tanggalsetoran', 'tanggalinput'),
-        kelas: findIndex('kelas'),
-        nama: (() => {
-          const found = findIndex('namasantri', 'santri', 'nama');
-          return found !== -1 ? found : 4;
-        })(),
-        muhafizh: (() => {
-          const found = findIndex('muhafizh', 'guru', 'pengampu');
-          return found !== -1 ? found : 5;
-        })(),
-        tipe: findIndex('tipesetoran', 'tipe'),
-        halaman: (() => {
-          const found = findIndex('jmlhalaman', 'jumlahhalaman', 'totalhalaman', 'halaman');
-          return found !== -1 ? found : 7;
-        })(),
-        juz: (() => {
-          const found = findIndex('juz');
-          return found !== -1 ? found : 8;
-        })(),
-        surah: (() => {
-          const found = findIndex('surah', 'surat');
-          return found !== -1 ? found : 9;
-        })(),
-        halDetail: (() => {
-          const found = findIndex('haldetail', 'detailhalaman', 'halamandetail');
-          return found !== -1 ? found : 10;
-        })(),
-        grade: (() => {
-          const found = findIndex('grade', 'nilai');
-          return found !== -1 ? found : 11;
-        })()
-      };
     }
 
     function progressGradeScore(grade) {
@@ -25282,10 +24826,6 @@ setTimeout(function () {
       if (score >= 2) return 'grade-mid';
       if (score >= 1) return 'grade-low';
       return '';
-    }
-
-    function getEstimatedJuzFromPages(totalHalaman) {
-      return Number(totalHalaman || 0) / 20;
     }
 
     function formatJuzValue(value) {
@@ -25559,7 +25099,7 @@ function syncCurrentUserRoleFromManageUsers() {
       const session = getLoginSession?.();
       if (session && session.userData) {
         session.userData.role = freshRole;
-        localStorage.setItem(LOGIN_SESSION_KEY, JSON.stringify(session));
+localStorage.setItem('loginSession', JSON.stringify(session));
       }
     } catch (err) {}
 
@@ -25569,10 +25109,6 @@ function syncCurrentUserRoleFromManageUsers() {
       renderAccountSettings?.();
     } catch (err) {}
   }
-}
-
-function isSuperAdminClient(role = null) {
-  return normalizeRoleKeyClient(role || getCurrentUserRoleKeyClient()) === 'super-admin';
 }
 
 function isAdminLikeClient(role = null) {
@@ -25725,30 +25261,6 @@ function getAssignableRoleKeysForCurrentUser() {
       return normalized;
     }
 
-    function getDefaultAppSettingsClient() {
-      return {
-        dashboard: {
-          tuntasLabel: 'Tuntas',
-          tuntasHalamanMin: 3,
-          tuntasHariWindow: 7,
-          tuntasSubtitle: 'Santri yang mencapai target dalam rentang waktu'
-        },
-        progress: {
-          emptyLabel: 'Belum ada setoran',
-          statuses: [
-            { id: 'status-1', name: 'Tahap Awal', minJuz: 0 },
-            { id: 'status-2', name: 'Mulai Konsisten', minJuz: 1 },
-            { id: 'status-3', name: 'Berkembang Baik', minJuz: 5 },
-            { id: 'status-4', name: 'Sangat Maju', minJuz: 10 }
-          ]
-        },
-        access: {
-          roles: getDefaultRoleMenuAccessClient(),
-          roleLabels: getDefaultRoleLabelsClient()
-        }
-      };
-    }
-
     let appSettingsCache = getDefaultAppSettingsClient();
 
     let appSettingsLoadPromise =
@@ -25757,77 +25269,6 @@ function getAssignableRoleKeysForCurrentUser() {
 let appSettingsLoadedFromServer =
   false;
 
-    function normalizeAppSettingsClient(source) {
-      const fallback = getDefaultAppSettingsClient();
-      const data = source && typeof source === 'object' ? source : {};
-      const dashboardSource = data.dashboard && typeof data.dashboard === 'object' ? data.dashboard : {};
-      const progressSource = data.progress && typeof data.progress === 'object' ? data.progress : {};
-      const accessSource = data.access && typeof data.access === 'object' ? data.access : {};
-      const roleAccessSource = accessSource.roles && typeof accessSource.roles === 'object' ? accessSource.roles : {};
-      const roleLabelsSource = accessSource.roleLabels && typeof accessSource.roleLabels === 'object' ? accessSource.roleLabels : {};
-      const fallbackRoleAccess = getDefaultRoleMenuAccessClient();
-      const fallbackRoleLabels = getDefaultRoleLabelsClient();
-
-      const normalizedRoleAccessSource = {};
-      Object.keys(roleAccessSource).forEach(rawKey => {
-        const key = normalizeRoleKeyClient(rawKey);
-        if (key) normalizedRoleAccessSource[key] = roleAccessSource[rawKey];
-      });
-
-      const normalizedRoleLabelsSource = {};
-      Object.keys(roleLabelsSource).forEach(rawKey => {
-        const key = normalizeRoleKeyClient(rawKey);
-        const label = String(roleLabelsSource[rawKey] || '').trim();
-        if (key && label) normalizedRoleLabelsSource[key] = label;
-      });
-
-      const normalizedStatuses = (Array.isArray(progressSource.statuses) ? progressSource.statuses : fallback.progress.statuses)
-        .map((item, index) => ({
-          id: String(item?.id || `status-${index + 1}`),
-          name: String(item?.name || `Kriteria ${index + 1}`).trim() || `Kriteria ${index + 1}`,
-          minJuz: Math.max(0, Number(item?.minJuz || 0))
-        }))
-        .sort((a, b) => a.minJuz - b.minJuz);
-
-      if (!normalizedStatuses.length) {
-        normalizedStatuses.push(...fallback.progress.statuses);
-      }
-
-      const roleKeys = sortRoleKeysClient([
-        ...Object.keys(fallbackRoleAccess),
-        ...Object.keys(normalizedRoleAccessSource),
-        ...Object.keys(normalizedRoleLabelsSource)
-      ]);
-
-      const normalizedRoles = {};
-      const normalizedRoleLabels = {};
-
-      roleKeys.forEach(roleKey => {
-        const fallbackMap = fallbackRoleAccess[roleKey] || fallbackRoleAccess.user || {};
-        normalizedRoles[roleKey] = normalizeRoleMenuAccessMapClient(normalizedRoleAccessSource[roleKey], fallbackMap);
-        normalizedRoleLabels[roleKey] = normalizeRoleLabelClient(
-          normalizedRoleLabelsSource[roleKey] || fallbackRoleLabels[roleKey] || formatRoleLabelFromKeyClient(roleKey),
-          roleKey
-        );
-      });
-
-      return {
-        dashboard: {
-          tuntasLabel: String(dashboardSource.tuntasLabel || fallback.dashboard.tuntasLabel).trim() || fallback.dashboard.tuntasLabel,
-          tuntasHalamanMin: Math.max(1, Number(dashboardSource.tuntasHalamanMin || fallback.dashboard.tuntasHalamanMin)),
-          tuntasHariWindow: Math.max(1, Number(dashboardSource.tuntasHariWindow || fallback.dashboard.tuntasHariWindow)),
-          tuntasSubtitle: String(dashboardSource.tuntasSubtitle || fallback.dashboard.tuntasSubtitle).trim() || fallback.dashboard.tuntasSubtitle
-        },
-        progress: {
-          emptyLabel: String(progressSource.emptyLabel || fallback.progress.emptyLabel).trim() || fallback.progress.emptyLabel,
-          statuses: normalizedStatuses
-        },
-        access: {
-          roles: normalizedRoles,
-          roleLabels: normalizedRoleLabels
-        }
-      };
-    }
 
     function getAppSettingsSafe() {
       return normalizeAppSettingsClient(appSettingsCache);
@@ -26038,61 +25479,6 @@ let appSettingsLoadedFromServer =
   }
 }
 
-    function applyAppSettingsToUI() {
-      const settings = getAppSettingsSafe();
-      updateDashboardTuntasCard();
-
-      const dashboardLabel = document.getElementById('app-dashboard-label-input');
-      const dashboardThreshold = document.getElementById('app-dashboard-threshold-input');
-      const dashboardWindowDays = document.getElementById('app-dashboard-window-days-input');
-      const dashboardSubtitle = document.getElementById('app-dashboard-subtitle-input');
-      const progressEmptyLabel = document.getElementById('app-progress-empty-label-input');
-
-      if (dashboardLabel) dashboardLabel.value = settings.dashboard.tuntasLabel || '';
-      if (dashboardThreshold) dashboardThreshold.value = settings.dashboard.tuntasHalamanMin || 1;
-      if (dashboardWindowDays) dashboardWindowDays.value = settings.dashboard.tuntasHariWindow || 7;
-      if (dashboardSubtitle) dashboardSubtitle.value = settings.dashboard.tuntasSubtitle || '';
-      if (progressEmptyLabel) progressEmptyLabel.value = settings.progress.emptyLabel || '';
-
-      renderRoleAccessSettingsTable();
-      renderAppRoleList();
-      renderAppSettingsPreview();
-      refreshCurrentUserRolePresentation();
-      switchAppSettingsTab(currentAppSettingsTab);
-
-      if (Array.isArray(manageUsersCache) && manageUsersCache.length) {
-        renderManageUsersTable();
-      }
-
-      if (userData?.role) {
-        applyRoleMenuVisibility(userData.role);
-        renderAccountSettings();
-      }
-    }
-
-    async function persistAppSettings(nextSettings, successMessage) {
-      try {
-        showSwalLoading('Menyimpan pengaturan aplikasi.', 'Mohon tunggu sebentar');
-        const result = await callGoogleScript('saveAppSettings', normalizeAppSettingsClient(nextSettings));
-        appSettingsCache = normalizeAppSettingsClient(result?.settings || nextSettings);
-        hideSwalLoading();
-        applyAppSettingsToUI();
-        renderAppSettingsPage();
-        refreshProgressViewsFromSettings();
-        loadDashboard(dashboardFilter);
-        if (userData?.role) {
-          applyRoleMenuVisibility(userData.role);
-          ensureCurrentPageAccess(true);
-        }
-        Swal.fire('Berhasil', successMessage || 'Pengaturan aplikasi berhasil disimpan.', 'success');
-        return appSettingsCache;
-      } catch (err) {
-        hideSwalLoading();
-        Swal.fire('Gagal', err?.message || String(err), 'error');
-        throw err;
-      }
-    }
-
     function refreshProgressViewsFromSettings() {
       if (!Array.isArray(progressData) || !progressData.length) return;
       rebuildProgressDisplayData();
@@ -26100,15 +25486,6 @@ let appSettingsLoadedFromServer =
       renderProgressStats();
       renderProgressCards();
       closeProgressDrawer();
-    }
-
-    function renderAppSettingsPage() {
-      const settings = getAppSettingsSafe();
-      applyAppSettingsToUI();
-      renderAppStatusCriteriaList(settings.progress.statuses || []);
-      renderRoleAccessSettingsTable();
-      renderAppRoleList();
-      switchAppSettingsTab(currentAppSettingsTab);
     }
 
     function renderAppStatusCriteriaList(list) {
@@ -26346,77 +25723,6 @@ let appSettingsLoadedFromServer =
       return { valid: true };
     }
 
-    function addAppRole() {
-  if (!canManageRoleAccessClient()) {
-    Swal.fire('Akses Ditolak', 'Hanya Super Admin yang boleh menambah role.', 'warning');
-    return;
-  }
-
-  const input = document.getElementById('app-add-role-name');
-  const rawName = input?.value.trim() || '';
-  const roleKey = normalizeRoleKeyClient(rawName);
-  const roleLabel = normalizeRoleLabelClient(rawName, roleKey);
-
-  if (!rawName) {
-    Swal.fire('Peringatan', 'Nama role baru wajib diisi.', 'warning');
-    return;
-  }
-
-  if (!roleKey) {
-    Swal.fire('Peringatan', 'Nama role belum valid. Gunakan huruf atau angka agar bisa disimpan.', 'warning');
-    return;
-  }
-
-  if (getRoleKeysSafe().includes(roleKey)) {
-    Swal.fire('Peringatan', `Role ${roleLabel} sudah ada.`, 'warning');
-    return;
-  }
-
-  const nextSettings = buildUpdatedAppSettings(settings => {
-    settings.access = settings.access || {};
-    settings.access.roles = settings.access.roles || {};
-    settings.access.roleLabels = settings.access.roleLabels || {};
-    settings.access.permissions = settings.access.permissions || {};
-
-    const baseRoleAccess = settings.access.roles.user || getDefaultRoleMenuAccessClient().user;
-    const baseRolePermissions = settings.access.permissions.user || getDefaultRolePermissionsClient().user;
-
-    settings.access.roles[roleKey] = normalizeRoleMenuAccessMapClient({}, baseRoleAccess);
-    settings.access.permissions[roleKey] = normalizeRolePermissionMapClient({}, baseRolePermissions);
-    settings.access.roleLabels[roleKey] = roleLabel;
-  });
-
-  persistAppSettings(nextSettings, `Role ${roleLabel} berhasil ditambahkan.`).then(() => {
-    currentAppSettingsTab = 'roles';
-    switchAppSettingsTab('roles');
-    if (input) input.value = '';
-  });
-}
-
-   function saveMenuAccessSettings() {
-  if (!canManageRoleAccessClient()) {
-    Swal.fire('Akses Ditolak', 'Hanya Super Admin yang boleh mengubah Role & Akses.', 'warning');
-    return;
-  }
-
-  const nextAccess = collectRoleMenuAccessFromInputs();
-  const nextPermissions = collectRolePermissionsFromInputs();
-  const validation = validateRoleMenuAccess(nextAccess);
-
-  if (!validation.valid) {
-    Swal.fire('Validasi', validation.message, 'warning');
-    return;
-  }
-
-  const nextSettings = buildUpdatedAppSettings(settings => {
-    settings.access = settings.access || {};
-    settings.access.roles = nextAccess;
-    settings.access.permissions = nextPermissions;
-  });
-
-  persistAppSettings(nextSettings, 'Hak akses menu dan aksi berhasil diperbarui.');
-}
-
     function buildUpdatedAppSettings(mutator) {
       const nextSettings = normalizeAppSettingsClient(JSON.parse(JSON.stringify(getAppSettingsSafe())));
       mutator(nextSettings);
@@ -26541,202 +25847,6 @@ let appSettingsLoadedFromServer =
       });
     }
 
-    function resetAppSettingsToDefault() {
-      Swal.fire({
-        title: 'Reset pengaturan aplikasi?',
-        text: 'Semua pengaturan akan dikembalikan ke konfigurasi default.',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'Ya, Reset',
-        cancelButtonText: 'Batal'
-      }).then(async result => {
-        if (!result.isConfirmed) return;
-
-        try {
-          showSwalLoading('Mereset pengaturan aplikasi.', 'Mohon tunggu sebentar');
-          const response = await callGoogleScript('resetAppSettings');
-          appSettingsCache = normalizeAppSettingsClient(response?.settings || getDefaultAppSettingsClient());
-          hideSwalLoading();
-          applyAppSettingsToUI();
-          renderAppSettingsPage();
-          refreshProgressViewsFromSettings();
-          loadDashboard(dashboardFilter);
-          if (userData?.role) {
-            applyRoleMenuVisibility(userData.role);
-            ensureCurrentPageAccess(true);
-          }
-          Swal.fire('Berhasil', 'Pengaturan aplikasi dikembalikan ke default.', 'success');
-        } catch (err) {
-          hideSwalLoading();
-          Swal.fire('Gagal', err?.message || String(err), 'error');
-        }
-      });
-    }
-
-    function buildProgressDataset(santriResponse, exportRows) {
-      const santriList = Array.isArray(santriResponse?.santri)
-        ? santriResponse.santri
-        : (Array.isArray(santriResponse?.data?.santri)
-          ? santriResponse.data.santri
-          : (Array.isArray(santriResponse?.masterSantri) ? santriResponse.masterSantri : []));
-      const rows = Array.isArray(exportRows)
-        ? exportRows
-        : (Array.isArray(exportRows?.data) ? exportRows.data : []);
-      const headerMap = getProgressHeaderMap(rows[0] || []);
-      const studentMap = new Map();
-      const nameToKeyMap = new Map();
-
-      function makeKey(nama, kelas) {
-        return `${String(nama || '').trim().toLowerCase()}||${String(kelas || '-').trim().toLowerCase()}`;
-      }
-
-      function registerNameKey(nama, key) {
-        const cleanNama = String(nama || '').trim().toLowerCase();
-        if (cleanNama && !nameToKeyMap.has(cleanNama)) {
-          nameToKeyMap.set(cleanNama, key);
-        }
-      }
-
-      function ensureStudent(nama, kelas) {
-        const cleanNama = String(nama || '').trim();
-        const cleanKelas = String(kelas || '-').trim() || '-';
-        if (!cleanNama) return null;
-        const cleanNamaLower = cleanNama.toLowerCase();
-        let key = makeKey(cleanNama, cleanKelas);
-
-        if ((cleanKelas === '-' || !cleanKelas) && nameToKeyMap.has(cleanNamaLower)) {
-          key = nameToKeyMap.get(cleanNamaLower);
-        }
-
-        if (!studentMap.has(key)) {
-          studentMap.set(key, {
-            key,
-            nama: cleanNama,
-            kelas: cleanKelas,
-            totalHalaman: 0,
-            jumlahSetoran: 0,
-            totalScore: 0,
-            scoreCount: 0,
-            gradeCounts: {},
-            juzSet: new Set(),
-            entries: [],
-            latestDateObj: null,
-            latestDateText: '-',
-            latestSurah: '-',
-            latestJuz: '-',
-            latestMuhafizh: '-'
-          });
-        } else if (cleanKelas && cleanKelas !== '-') {
-          const existing = studentMap.get(key);
-          if (!existing.kelas || existing.kelas === '-') {
-            existing.kelas = cleanKelas;
-          }
-        }
-
-        registerNameKey(cleanNama, key);
-        return studentMap.get(key);
-      }
-
-      santriList.forEach(s => ensureStudent(s?.nama, s?.kelas));
-
-      rows.slice(1).forEach(row => {
-        if (!Array.isArray(row)) return;
-
-        const nama = String(row[headerMap.nama] ?? '').trim();
-        const kelas = String(row[headerMap.kelas] ?? '').trim() || '-';
-        if (!nama) return;
-
-        const student = ensureStudent(nama, kelas);
-        if (!student) return;
-
-        const tanggal = String(row[headerMap.tanggal] ?? '').trim();
-        const tipe = String(row[headerMap.tipe] ?? '').trim();
-        const juz = String(row[headerMap.juz] ?? '').trim();
-        const surah = String(row[headerMap.surah] ?? '').trim();
-        const grade = String(row[headerMap.grade] ?? '').trim();
-        const muhafizh = String(row[headerMap.muhafizh] ?? '').trim();
-        const halDetail = String(row[headerMap.halDetail] ?? '').trim();
-        const halamanValue = Number(row[headerMap.halaman]) || 0;
-        const dateObj = parseTanggalIndonesia(tanggal);
-
-        student.totalHalaman += halamanValue;
-        student.jumlahSetoran += 1;
-        if (juz) student.juzSet.add(juz);
-        if (grade) {
-          student.gradeCounts[grade] = (student.gradeCounts[grade] || 0) + 1;
-          const score = progressGradeScore(grade);
-          if (score) {
-            student.totalScore += score;
-            student.scoreCount += 1;
-          }
-        }
-
-        student.entries.push({
-          tanggal,
-          tipe: tipe || '-',
-          juz: juz || '-',
-          surah: surah || '-',
-          grade: grade || '-',
-          muhafizh: muhafizh || '-',
-          halaman: halamanValue,
-          halDetail: halDetail || '-',
-          sortDate: dateObj ? dateObj.getTime() : 0
-        });
-
-        if (dateObj && (!student.latestDateObj || dateObj > student.latestDateObj)) {
-          student.latestDateObj = dateObj;
-          student.latestDateText = tanggal || '-';
-          student.latestSurah = surah || '-';
-          student.latestJuz = juz || '-';
-          student.latestMuhafizh = muhafizh || '-';
-        } else if (!student.latestDateObj && tanggal && student.latestDateText === '-') {
-          student.latestDateText = tanggal;
-          student.latestSurah = surah || '-';
-          student.latestJuz = juz || '-';
-          student.latestMuhafizh = muhafizh || '-';
-        }
-      });
-
-      return [...studentMap.values()].map(student => {
-        const sortedEntries = [...student.entries].sort((a, b) => a.sortDate - b.sortDate);
-        const distinctJuzCount = student.juzSet.size;
-      const estimatedJuzCount = isProgressHaditsMode()
-  ? student.totalHalaman
-  : Number(getEstimatedJuzFromEntries(sortedEntries, student.totalHalaman).toFixed(1));
-
-        const avgScore = student.scoreCount ? (student.totalScore / student.scoreCount) : 0;
-        const avgGrade = progressScoreToLabel(avgScore, student.gradeCounts);
-        const targetValue = isProgressHaditsMode()
-          ? Number(student.targetHadits || HADITS_ARBAIN_TARGET_CLIENT)
-          : Number(student.targetQuranJuz || 30);
-        const coverage = getProgressCoverageInfo(estimatedJuzCount, targetValue);
-
-        return {
-          key: student.key,
-          nama: student.nama,
-          kelas: student.kelas,
-          totalHalaman: student.totalHalaman,
-          jumlahSetoran: student.jumlahSetoran,
-          avgScore,
-          avgGrade,
-          distinctJuzCount,
-          estimatedJuzCount,
-          targetQuranJuz: Number(student.targetQuranJuz || 30),
-          targetHadits: Number(student.targetHadits || HADITS_ARBAIN_TARGET_CLIENT),
-          coveragePct: coverage.pct,
-          coverageLabel: coverage.label,
-          coverageBarClass: coverage.barClass,
-          statusLabel: getProgressStatusLabel(estimatedJuzCount, student.totalHalaman),
-          latestDateObj: student.latestDateObj ? student.latestDateObj.getTime() : 0,
-          latestDateText: student.latestDateText,
-          latestSurah: student.latestSurah,
-          latestJuz: student.latestJuz,
-          latestMuhafizh: student.latestMuhafizh,
-          entries: sortedEntries,
-          gradeCounts: student.gradeCounts
-        };
-}).sort(compareProgressByAchievement);
-    }
 
     function normalizeProgressType(value) {
       const normalized = normalizeProgressHeader(value);
@@ -27007,36 +26117,6 @@ function sortProgressStudents(list) {
       };
     }
 
-    function rebuildProgressDisplayData() {
-      const typeFilter = isProgressHaditsMode() ? '' : getSelectedProgressType();
-      const source = Array.isArray(progressData) ? progressData : [];
-
-      progressDisplayData = sortProgressStudents(source.map(student => {
-        const entries = Array.isArray(student?.entries) ? student.entries : [];
-        const filteredEntries = typeFilter
-          ? entries.filter(entry => normalizeProgressType(entry?.tipe) === typeFilter)
-          : entries;
-
-        if (!filteredEntries.length) {
-          const hasAnyEntry = entries.length > 0;
-          if (typeFilter && hasAnyEntry) return null;
-          return buildProgressStudentSnapshot(student, []);
-        }
-        return buildProgressStudentSnapshot(student, filteredEntries);
-      }).filter(Boolean));
-
-      return progressDisplayData;
-    }
-
-    function handleProgressTypeFilterChange() {
-      progressCurrentPage = 1;
-      rebuildProgressDisplayData();
-      buildProgressKelasFilter();
-      renderProgressStats();
-      renderProgressCards();
-      closeProgressDrawer();
-    }
-
     function renderProgressStats() {
       const wrap = document.getElementById('progress-stats');
       if (!wrap) return;
@@ -27095,72 +26175,6 @@ function sortProgressStudents(list) {
     </div>
   </div>
 `).join('');
-    }
-
-    function buildProgressKelasFilter() {
-  const select = document.getElementById('progress-filter-kelas');
-  if (!select) return;
-
-  const current = select.value;
-  const kelas = [...new Set(
-    (Array.isArray(progressDisplayData) ? progressDisplayData : [])
-      .map(item => String(item?.kelas || '').trim())
-      .filter(Boolean)
-  )].sort((a, b) => String(a).localeCompare(String(b), 'id'));
-
-  select.innerHTML =
-    '<option value="">Semua Kelas</option>' +
-    kelas.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('');
-
-  select.value = kelas.includes(current) ? current : '';
-}
-
-    function getFilteredProgressList() {
-      const keyword = (document.getElementById('progress-search')?.value || '').trim().toLowerCase();
-      const kelas = (document.getElementById('progress-filter-kelas')?.value || '').trim();
-      const sort = document.getElementById('progress-sort')?.value || 'halaman_desc';
-
-      const filtered = progressDisplayData.filter(item => {
-        const haystack = [
-          item.nama,
-          item.kelas,
-          item.avgGrade,
-          item.latestSurah,
-          item.latestJuz,
-          item.latestHaditsKe,
-          item.statusLabel
-        ].join(' ').toLowerCase();
-
-        const matchKeyword = !keyword || haystack.includes(keyword);
-        const matchKelas = !kelas || String(item.kelas) === String(kelas);
-        return matchKeyword && matchKelas;
-      });
-
-      filtered.sort((a, b) => {
-        switch (sort) {
-          case 'setoran_desc':
-            if (b.jumlahSetoran !== a.jumlahSetoran) return b.jumlahSetoran - a.jumlahSetoran;
-            return b.totalHalaman - a.totalHalaman;
-
-          case 'terbaru_desc':
-            if (b.latestDateObj !== a.latestDateObj) return b.latestDateObj - a.latestDateObj;
-            return b.totalHalaman - a.totalHalaman;
-
-          case 'nama_asc':
-            return String(a.nama).localeCompare(String(b.nama), 'id');
-
-case 'halaman_desc':
-default:
-  /*
-   * Capaian terbesar tetap berada di atas.
-   * Jika capaian sama, yang lebih dahulu mencapai
-   * ditempatkan lebih atas.
-   */
-  return compareProgressByAchievement(a, b);
-        }
-      });
-
-      return filtered;
     }
 
     function renderProgressCards() {
@@ -27315,68 +26329,7 @@ default:
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    async function loadProgress() {
-  const cards = document.getElementById('progress-cards');
-  const stats = document.getElementById('progress-stats');
-
-  showSwalProgressLoading('Memuat Progres Santri', 'Mengambil data progres dari server.');
-
-  try {
-    updateProgressModeUI();
-    updateSwalProgressLoading(18, 'Menghubungi server.');
-
-   const progressConfig = getProgressModeConfig();
-const data = await callGoogleScript(
-  progressConfig.mode === 'hadits' ? 'getProgressHaditsSantriDataForUser' : 'getProgressSantriDataForUser',
-  '',
-  getActorForMuhafizhClass()
-);
-
-    updateSwalProgressLoading(74, 'Menyusun data progres.');
-    progressData = Array.isArray(data) ? data : [];
-    progressCurrentPage = 1;
-
-    rebuildProgressDisplayData();
-    updateSwalProgressLoading(88, 'Menyiapkan filter dan ringkasan.');
-
-    buildProgressKelasFilter();
-    renderProgressStats();
-    renderProgressCards();
-
-    finishSwalProgressLoading('Data progres selesai dimuat.');
-    setTimeout(() => {
-      if (Swal.isVisible()) closeSwalProgressLoading();
-    }, 260);
-
-  } catch (err) {
-    progressData = [];
-    progressDisplayData = [];
-
-    if (cards) {
-      cards.innerHTML = `
-        <div class="col-12">
-          <div class="progress-empty-state text-danger">
-            <i class="fas fa-circle-exclamation fs-2 d-block mb-3"></i>
-            <p class="mb-0">Gagal memuat progres santri: ${escapeHtml(err?.message || String(err))}</p>
-          </div>
-        </div>
-      `;
-    }
-
-    if (stats) {
-      stats.innerHTML = '';
-    }
-
-    const pagination = document.getElementById('progress-pagination');
-    if (pagination) pagination.classList.add('d-none');
-
-    finishSwalProgressLoading('Gagal memuat data progres.');
-    setTimeout(() => {
-      closeSwalProgressLoading();
-      Swal.fire('Gagal', err?.message || String(err), 'error');
-    }, 220);
-  }
-}
+    
 
     function openProgressDrawer(encodedKey) {
       const key = decodeURIComponent(encodedKey || '');
@@ -27560,43 +26513,6 @@ if (accountInnerTab === 'classes') {
   }
 }
 
-    function switchAppSettingsTab(tab) {
-      currentAppSettingsTab = tab === 'roles' ? 'roles' : 'criteria';
-      ['criteria', 'roles'].forEach(name => {
-        document.getElementById(`app-settings-pane-${name}`)?.classList.toggle('active', name === currentAppSettingsTab);
-        document.getElementById(`app-settings-tab-btn-${name}`)?.classList.toggle('active', name === currentAppSettingsTab);
-      });
-    }
-
-    function hapusKelas(namaKelas) {
-      hideSidebarMobile();
-
-      Swal.fire({
-        title: 'Hapus Kelas?',
-        text: `Kelas ${namaKelas} hanya bisa dihapus jika belum dipakai santri aktif.`,
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'Ya, Hapus',
-        cancelButtonText: 'Batal'
-      }).then(result => {
-        if (!result.isConfirmed) return;
-
-        showSwalLoading('Menghapus kelas...', 'Mohon tunggu sebentar');
-        google.script.run.withSuccessHandler(res => {
-          hideSwalLoading();
-          Swal.fire(res.success ? 'Berhasil' : 'Gagal', res.message, res.success ? 'success' : 'error');
-          if (res.success) {
-            loadMasterData();
-            loadClassList();
-            loadManageSantri();
-          }
-        }).withFailureHandler(err => {
-          hideSwalLoading();
-          Swal.fire('Error', err?.message || String(err), 'error');
-        }).deleteKelas(namaKelas);
-      });
-    }
-
     let currentKelasSantriTab = 'santri';
 
 function switchKelasSantriTab(tab) {
@@ -27738,7 +26654,7 @@ async function tambahKelasBaru() {
   const { value: formValues } = await Swal.fire({
     title: 'Tambah Kelas Baru',
     html: `
-      <div class="text-start">
+  <div class="swal-mobile-form text-start">
         <label class="form-label small text-muted mb-1">Nama Kelas</label>
         <input id="swal-nama-kelas" class="swal2-input" placeholder="Contoh: XI IPA 1" style="margin-left:0;margin-right:0;width:100%;">
 
@@ -28878,10 +27794,6 @@ function clearRememberedLogin() {
 
     function getSetoranHaditsFormPrefs() {
       return readSessionValue(SETORAN_HADITS_FORM_PREFS_KEY) || {};
-    }
-
-    function clearSetoranHaditsFormPrefs() {
-      removeSessionValue(SETORAN_HADITS_FORM_PREFS_KEY);
     }
 
     function applySetoranHaditsFormPrefs(prefs = null) {
@@ -30396,84 +29308,7 @@ const maxSetoranChart = Math.max(0, ...Object.values(setoranPerTanggal));
       });
     }
 
-    async function tambahKelasBaru() {
-  const { value: formValues } = await Swal.fire({
-    title: 'Tambah Kelas Baru',
-    html: `
-      <div class="swal-mobile-form text-start">
-        <label class="form-label small text-muted mb-1">Nama Kelas</label>
-        <input
-          id="swal-nama-kelas"
-          class="swal2-input"
-          placeholder="Contoh: VII A"
-          style="margin-left:0;margin-right:0;width:100%;"
-        >
-
-        <label class="form-label small text-muted mt-3 mb-1">Jenis Kelas</label>
-        <select
-          id="swal-jenis-kelas"
-          class="swal2-select"
-          style="margin-left:0;margin-right:0;width:100%;"
-        >
-          <option value="">Pilih jenis kelas</option>
-          <option value="Ikhwan">Kelas Ikhwan</option>
-          <option value="Akhwat">Kelas Akhwat</option>
-        </select>
-      </div>
-    `,
-    showCancelButton: true,
-    confirmButtonText: 'Simpan',
-    cancelButtonText: 'Batal',
-    focusConfirm: false,
-    preConfirm: () => {
-      const namaKelas = document.getElementById('swal-nama-kelas')?.value.trim();
-      const jenisKelas = document.getElementById('swal-jenis-kelas')?.value;
-
-      if (!namaKelas) {
-        Swal.showValidationMessage('Nama kelas wajib diisi');
-        return false;
-      }
-
-      if (!jenisKelas) {
-        Swal.showValidationMessage('Pilih jenis kelas: Ikhwan atau Akhwat');
-        return false;
-      }
-
-      return {
-        namaKelas,
-        jenisKelas,
-        actor: userData?.name || userData?.username || 'Sistem'
-      };
-    }
-  });
-
-  if (!formValues) return;
-
-  showSwalLoading('Memproses...', 'Mohon tunggu sebentar');
-
-  google.script.run
-    .withSuccessHandler(res => {
-      hideSwalLoading();
-
-      Swal.fire(
-        res.success ? 'Berhasil' : 'Gagal',
-        res.message,
-        res.success ? 'success' : 'error'
-      );
-
-      if (res.success) {
-        loadMasterData();
-        loadClassList();
-        loadManageSantri();
-      }
-    })
-    .withFailureHandler(err => {
-      hideSwalLoading();
-      Swal.fire('Error', err?.message || String(err), 'error');
-    })
-    .tambahKelas(formValues);
-}
-
+   
     async function tambahSantriMassal() {
       let optionsHtml = '<option value="">Pilih Kelas...</option>';
       masterKelas.forEach(k => {
@@ -30852,21 +29687,6 @@ const maxSetoranChart = Math.max(0, ...Object.values(setoranPerTanggal));
       return sorted;
     }
 
-    function resetRekapFilters() {
-      const nama = document.getElementById('rekap-filter-nama');
-      if (nama) nama.value = '';
-
-      rekapSortState = {
-        key: "",
-        direction: "asc"
-      };
-
-      filteredRekapData = [...rekapDataCache];
-      updateRekapSortIcons();
-      renderRekapTable(filteredRekapData);
-    }
-
-
   const PUBLIC_APP_BASE_URL = 'https://miaauwcorp.github.io/SIM-ALQURAN-IBS/';
 
 function getInternalAppBaseUrl() {
@@ -30923,18 +29743,6 @@ function buildInternalAppUrl(page, nama, extraParams = {}) {
   }
 
   Swal.fire('Popup diblokir', 'Izinkan popup untuk membuka detail santri di tab baru.', 'warning');
-}
-
-function getCurrentMuhafizhFilterParams(preferState = false) {
-  const inputAwal = document.getElementById('filter-tgl-awal')?.value || '';
-  const inputAkhir = document.getElementById('filter-tgl-akhir')?.value || '';
-  const stateAwal = detailMuhafizhFilterState?.tglAwal || '';
-  const stateAkhir = detailMuhafizhFilterState?.tglAkhir || '';
-
-  return {
-    tglAwal: preferState ? (stateAwal || inputAwal) : (inputAwal || stateAwal),
-    tglAkhir: preferState ? (stateAkhir || inputAkhir) : (inputAkhir || stateAkhir)
-  };
 }
 
 function bukaDetailMuhafizhTabBaru(nama) {
@@ -31974,6 +30782,10 @@ if (
     }
 
     function saveMenuAccessSettings() {
+      if (!canManageRoleAccessClient()) {
+  Swal.fire('Akses Ditolak', 'Hanya Super Admin yang boleh mengubah Role & Akses.', 'warning');
+  return;
+}
       const nextAccess = collectRoleMenuAccessFromInputs();
       const nextPermissions = collectRolePermissionsFromInputs();
       const validation = validateRoleMenuAccess(nextAccess);
@@ -32071,6 +30883,10 @@ const result = await callGoogleScript('saveAppSettings', normalizeAppSettingsCli
     }
 
     function addAppRole() {
+      if (!canManageRoleAccessClient()) {
+  Swal.fire('Akses Ditolak', 'Hanya Super Admin yang boleh menambah role.', 'warning');
+  return;
+}
       const input = document.getElementById('app-add-role-name');
       const rawName = input?.value.trim() || '';
       const roleKey = normalizeRoleKeyClient(rawName);
@@ -32290,111 +31106,6 @@ const result = await callGoogleScript('saveAppSettings', normalizeAppSettingsCli
 }, getActorForMuhafizhClass());
     }
 
-async function editSetoranEntry(entry) {
-  if (!requirePermission('edit', 'mengedit setoran')) return;
-
-  entry = entry || {};
-
-  /*
-   * Edit wajib memakai Record_ID permanen.
-   * rowNumber tidak boleh lagi menjadi identitas data.
-   */
-  if (!entry.recordId) {
-    Swal.fire(
-      'Muat ulang riwayat',
-      'Data ini belum memiliki Record_ID. Jalankan patch Record_ID, lalu muat ulang halaman sebelum mengedit.',
-      'warning'
-    );
-    return;
-  }
-
-  const isHadits = entry.mode === 'hadits';
-      const html = isHadits ? `
-        <div class="swal-mobile-form text-start">
-          <input id="edit-tanggal" type="date" class="swal2-input" value="${escapeHtml(entry.tanggal || '')}">
-          <input id="edit-muhafizh" class="swal2-input" placeholder="Muhafizh" value="${escapeHtml(entry.muhafizh || '')}">
-         <input
-  id="edit-detail"
-  class="swal2-input"
-  placeholder="Hadits ke, contoh 1,3,5"
-  value="${commonValue(entry.haditsKe)}"
-  oninput="syncEditHaditsSelectionClient_(false)"
-  onchange="syncEditHaditsSelectionClient_(true)"
->
-
-<input
-  id="edit-jumlah"
-  type="number"
-  min="1"
-  step="1"
-  class="swal2-input"
-  placeholder="Jumlah Hadits otomatis"
-  value="${commonValue(entry.jumlahHadits || entry.halaman || 0)}"
-  readonly
->
-          <select id="edit-grade" class="swal2-select">
-            ${['Mumtaz', 'Jayyid Jiddan', 'Jayyid', 'Maqbul'].map(g => `<option value="${g}" ${g === entry.grade ? 'selected' : ''}>${g}</option>`).join('')}
-          </select>
-        </div>` : `
-        <div class="swal-mobile-form text-start">
-          <input id="edit-tanggal" type="date" class="swal2-input" value="${escapeHtml(entry.tanggal || '')}">
-          <input id="edit-muhafizh" class="swal2-input" placeholder="Muhafizh" value="${escapeHtml(entry.muhafizh || '')}">
-          <input id="edit-tipe" class="swal2-input" placeholder="Tipe" value="${escapeHtml(entry.tipe || '')}">
-          <input id="edit-juz" class="swal2-input" placeholder="Juz" value="${escapeHtml(entry.juz || '')}">
-          <input id="edit-surah" class="swal2-input" placeholder="Surah" value="${escapeHtml(entry.surah || '')}">
-          <input id="edit-detail" class="swal2-input" placeholder="Halaman" value="${escapeHtml(entry.halDetail || '')}">
-         <input id="edit-jumlah" type="number" min="0.5" step="0.5" inputmode="decimal" class="swal2-input" placeholder="Jumlah halaman" value="${escapeHtml(entry.halaman || 0)}">
-          <select id="edit-grade" class="swal2-select">
-            ${['Mumtaz', 'Jayyid Jiddan', 'Jayyid', 'Maqbul'].map(g => `<option value="${g}" ${g === entry.grade ? 'selected' : ''}>${g}</option>`).join('')}
-          </select>
-        </div>`;
-
-      const result = await Swal.fire({
-        title: `Edit Setoran ${isHadits ? 'Hadits' : 'Alquran'}`,
-        html,
-        showCancelButton: true,
-        confirmButtonText: 'Simpan',
-        cancelButtonText: 'Batal',
-        customClass: { popup: 'setoran-calendar-swal-popup', confirmButton: 'swal-mobile-confirm', cancelButton: 'swal-mobile-cancel' },
-        preConfirm: () => ({
-    mode: entry.mode,
-
-// Identitas utama dan permanen.
-recordId: entry.recordId,
-
-// Tetap dikirim hanya untuk audit/debug.
-// Backend tidak memakai ini untuk memilih baris.
-rowNumber: entry.rowNumber,
-
-actor: userData?.name || userData?.username || 'Sistem',
-          nama: entry.nama || entry.santri,
-          kelas: entry.kelas,
-          tanggal: document.getElementById('edit-tanggal')?.value,
-          muhafizh: document.getElementById('edit-muhafizh')?.value,
-          tipe: document.getElementById('edit-tipe')?.value,
-          juz: document.getElementById('edit-juz')?.value,
-          surah: document.getElementById('edit-surah')?.value,
-          halDetail: document.getElementById('edit-detail')?.value,
-          haditsKe: document.getElementById('edit-detail')?.value,
-          halaman: Number(document.getElementById('edit-jumlah')?.value || 0),
-          jumlahHadits: Number(document.getElementById('edit-jumlah')?.value || 0),
-          grade: document.getElementById('edit-grade')?.value
-        })
-      });
-      if (!result.isConfirmed) return;
-      try {
-        showSwalLoading('Menyimpan perubahan...', 'Mohon tunggu sebentar');
-        const res = await callGoogleScript('updateSetoranRecord', result.value);
-        hideSwalLoading();
-        Swal.fire(res?.success ? 'Berhasil' : 'Gagal', res?.message || '-', res?.success ? 'success' : 'error');
-        loadRiwayatInput();
-        if (getCurrentVisiblePageId() === 'progress-santri') loadProgress();
-      } catch (err) {
-        hideSwalLoading();
-        Swal.fire('Gagal', err?.message || String(err), 'error');
-      }
-    }
-
    async function deleteSetoranEntry(entry) {
   if (!requirePermission('delete', 'menghapus setoran')) return;
 
@@ -32573,88 +31284,6 @@ actor: userData?.name || userData?.username || 'Sistem',
       }
     }
 
-    async function openTargetSantriDialog() {
-      if (!requirePermission('target', 'mengatur target santri')) return;
-      const student = currentProgressStudent;
-      if (!student) return Swal.fire('Info', 'Pilih santri dari halaman progres terlebih dahulu.', 'info');
-      let target = { targetQuranJuz: student.targetQuranJuz || 30, targetHadits: student.targetHadits || 42, catatan: '' };
-      try {
-        target = await callGoogleScript('getTargetSantri', student.nama, student.kelas);
-      } catch (_) { }
-      const result = await Swal.fire({
-        title: `Target ${student.nama}`,
-        html: `
-          <div class="swal-mobile-form text-start">
-            <label class="small text-muted">Target Alquran (Juz)</label>
-            <input id="target-quran" type="number" min="1" step="0.1" class="swal2-input" value="${escapeHtml(target.targetQuranJuz || 30)}">
-            <label class="small text-muted">Target Hadits Arbain</label>
-            <input id="target-hadits" type="number" min="1" class="swal2-input" value="${escapeHtml(target.targetHadits || 42)}">
-            <label class="small text-muted">Catatan</label>
-            <input id="target-catatan" class="swal2-input" value="${escapeHtml(target.catatan || '')}" placeholder="Opsional">
-          </div>
-        `,
-        showCancelButton: true,
-        confirmButtonText: 'Simpan Target',
-        cancelButtonText: 'Batal',
-        customClass: { popup: 'setoran-calendar-swal-popup', confirmButton: 'swal-mobile-confirm', cancelButton: 'swal-mobile-cancel' },
-        preConfirm: () => ({
-          nama: student.nama,
-          kelas: student.kelas,
-          targetQuranJuz: Number(document.getElementById('target-quran')?.value || 30),
-          targetHadits: Number(document.getElementById('target-hadits')?.value || 42),
-          catatan: document.getElementById('target-catatan')?.value || '',
-          actor: userData?.name || userData?.username || 'Sistem'
-        })
-      });
-      if (!result.isConfirmed) return;
-      try {
-        showSwalLoading('Menyimpan target...', 'Mohon tunggu sebentar');
-        const res = await callGoogleScript('saveTargetSantri', result.value);
-        hideSwalLoading();
-        Swal.fire(res?.success ? 'Berhasil' : 'Gagal', res?.message || '-', res?.success ? 'success' : 'error');
-        loadProgress();
-      } catch (err) {
-        hideSwalLoading();
-        Swal.fire('Gagal', err?.message || String(err), 'error');
-      }
-    }
-
-    async function generateRaporFromDrawer() {
-      if (!requirePermission('pdf', 'membuat rapor PDF')) return;
-      const student = currentProgressStudent;
-      if (!student) return Swal.fire('Info', 'Pilih santri dari halaman progres terlebih dahulu.', 'info');
-      try {
-        showSwalProgressLoading('Membuat Rapor PDF', `Menyiapkan rapor ${student.nama || 'santri'}.`);
-        updateSwalProgressLoading(18, 'Menyiapkan periode rapor.');
-        const periodeEl = document.getElementById('filter-periode-rekap');
-        const periode = periodeEl?.selectedOptions?.[0]?.textContent || 'Semua Periode';
-        updateSwalProgressLoading(38, 'Membuat file PDF di server.');
-        const res = await callGoogleScript('generateRaporSantriPdf', {
-          nama: student.nama,
-          kelas: student.kelas,
-          periode,
-          actor: userData?.name || userData?.username || 'Sistem'
-        });
-        updateSwalProgressLoading(88, 'Menyiapkan download.');
-        if (!res?.success) {
-          closeSwalProgressLoading();
-          return Swal.fire('Gagal', res?.message || 'PDF gagal dibuat.', 'error');
-        }
-        const directUrl = res.downloadUrl || res.url;
-        triggerDirectDownload(directUrl, res.fileName || `Rapor_${student.nama}.pdf`);
-        finishSwalProgressLoading('Download PDF dimulai.');
-        Swal.fire({
-          icon: 'success',
-          title: 'Download PDF dimulai',
-          html: `<p class="mb-2">Rapor <b>${escapeHtml(student.nama)}</b> sedang diunduh otomatis.</p><a href="${escapeHtml(directUrl)}" download="${escapeHtml(res.fileName || '')}" class="btn btn-success mt-2"><i class="fas fa-download me-2"></i>Download ulang</a>`,
-          confirmButtonText: 'OK'
-        });
-      } catch (err) {
-        closeSwalProgressLoading();
-        Swal.fire('Gagal', err?.message || String(err), 'error');
-      }
-    }
-
     async function loadAcademicPeriods(silent = false) {
       try {
         const periods = await callGoogleScript('getAcademicPeriods');
@@ -32751,26 +31380,7 @@ actor: userData?.name || userData?.username || 'Sistem',
       }
     }
 
-    function populateReportPeriodFilter(periods) {
-      const select = document.getElementById('filter-periode-rekap');
-      if (!select) return;
-      const current = select.value;
-      select.innerHTML = '<option value="">Semua Periode</option>' + (periods || []).map(p => `
-        <option value="${escapeHtml(p.id)}" data-start="${escapeHtml(p.startDate || '')}" data-end="${escapeHtml(p.endDate || '')}" ${p.aktif ? 'selected' : ''}>
-          ${escapeHtml((p.tahunAjaran || '-') + ' • ' + (p.semester || '-'))}
-        </option>
-      `).join('');
-      if (current && [...select.options].some(opt => opt.value === current)) select.value = current;
-    }
-
-    function applyAcademicPeriodToReport() {
-      const opt = document.getElementById('filter-periode-rekap')?.selectedOptions?.[0];
-      if (!opt) return;
-      const start = opt.getAttribute('data-start') || '';
-      const end = opt.getAttribute('data-end') || '';
-      if (start) document.getElementById('filter-tgl-awal').value = start;
-      if (end) document.getElementById('filter-tgl-akhir').value = end;
-    }
+   
 
     async function loadActivityLog() {
       const tbody = document.getElementById('app-activity-log-list');
@@ -32881,16 +31491,6 @@ actor: userData?.name || userData?.username || 'Sistem',
       const end = opt.getAttribute('data-end') || '';
       if (start) document.getElementById('rapor-tgl-awal').value = start;
       if (end) document.getElementById('rapor-tgl-akhir').value = end;
-    }
-
-    function getRaporPeriodPayload() {
-      const periodeOpt = document.getElementById('rapor-periode')?.selectedOptions?.[0];
-      const periode = periodeOpt ? periodeOpt.textContent.trim() : 'Semua Periode';
-      return {
-        periode: periode || 'Semua Periode',
-        tglAwal: document.getElementById('rapor-tgl-awal')?.value || '',
-        tglAkhir: document.getElementById('rapor-tgl-akhir')?.value || ''
-      };
     }
 
     let raporKelasFilterOptions = [];
@@ -33474,34 +32074,6 @@ setRaporKelasFilterOptions(res.kelas || [], currentSelectedKelas);
         hideSwalLoading();
         Swal.fire('Gagal', err?.message || String(err), 'error');
       }
-    }
-
-    async function downloadRaporZip() {
-      if (!requirePermission('pdf', 'membuat ZIP rapor PDF')) return;
-
-      const selectedStudents = getSelectedRaporStudents();
-      const students = selectedStudents.length ? selectedStudents : getFilteredRaporSantriList();
-      if (!students.length) return Swal.fire('Data Kosong', 'Tidak ada santri yang bisa dibuatkan ZIP sesuai filter.', 'info');
-
-      const selectedLabel = selectedStudents.length
-        ? `${selectedStudents.length} santri yang dipilih`
-        : `${students.length} santri yang tampil setelah filter`;
-
-      const confirm = await Swal.fire({
-        title: 'Buat ZIP Rapor?',
-        html: `Sistem akan membuat rapor PDF untuk <b>${selectedLabel}</b> lalu menggabungkannya ke file ZIP.`,
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonText: 'Ya, Buat ZIP',
-        cancelButtonText: 'Batal'
-      });
-      if (!confirm.isConfirmed) return;
-
-      const baseName = selectedStudents.length
-        ? 'Rapor_Terpilih'
-        : `Rapor_${document.getElementById('rapor-filter-kelas')?.value || 'Semua_Kelas'}`;
-
-      return buildAndDownloadRaporZip(students, baseName);
     }
 
     function encodeTargetStudentValue(student) {
@@ -34614,9 +33186,9 @@ if (!nama) {
     }
 
     function saveMaintenanceSettingsFromUI() {
-      if (getNormalizedUserRole(userData?.role) !== 'admin') {
-        return Swal.fire('Akses Ditolak', 'Hanya admin yang boleh mengatur Mode Maintenance.', 'warning');
-      }
+if (!isAdminLikeClient(userData?.role)) {
+  return Swal.fire('Akses Ditolak', 'Hanya Admin dan Super Admin yang boleh mengatur Mode Maintenance.', 'warning');
+}
 
       const enabled = !!document.getElementById('maintenance-enabled')?.checked;
       const message = document.getElementById('maintenance-message')?.value.trim() || 'Sistem sedang pemeliharaan. Silakan coba lagi nanti.';
@@ -34847,7 +33419,7 @@ const gasTopFunctionRows = (gasRuntime.topFunctions || []).map(item => `
     }
 
     async function loadSystemHealthPanel(force = false) {
-  if (!isAdminUser()) {
+if (!isAdminLikeClient(userData?.role)) {
     const summary = document.getElementById('system-health-summary');
     const detail = document.getElementById('system-health-detail');
 
@@ -36819,7 +35391,7 @@ const isMoreActive = useAdminLikeMobileNav && !adminPrimaryPages.includes(curren
 
     try {
       hideSidebarMobile?.();
-      closeMobileMoreSheet?.();
+if (typeof simCloseMoreSheet === "function") simCloseMoreSheet();
       closeProgressDrawer?.();
     } catch (err) {}
 
@@ -39695,8 +38267,11 @@ function getFilteredProgressList() {
       case "nama_asc":
         return String(a.nama).localeCompare(String(b.nama), "id");
 
-      case "halaman_desc":
+case "halaman_desc":
       default:
+        if (typeof compareProgressByAchievement === "function") {
+          return compareProgressByAchievement(a, b);
+        }
         if (b.totalHalaman !== a.totalHalaman) return b.totalHalaman - a.totalHalaman;
         if (b.jumlahSetoran !== a.jumlahSetoran) return b.jumlahSetoran - a.jumlahSetoran;
         return String(a.nama).localeCompare(String(b.nama), "id");
@@ -41553,35 +40128,30 @@ function prosesArsipDataSetoranTerpilih() {
   </script>
 
   <script>
-    function requestFcmPermissionFromIframe() {
-  const requestId = "fcm_" + Date.now();
+function requestFcmPermissionFromIframe() {
+  const payload = {
+    userId: userData?.username || userData?.name || "",
+    name: userData?.name || userData?.nama || userData?.username || "",
+    role: userData?.role || ""
+  };
 
-  if (!window.parent || window.parent === window) {
-    Swal.fire(
-      "Mode tidak didukung",
-      "Aktivasi notifikasi harus dipanggil dari halaman PWA/GitHub Pages yang memiliki sw.js.",
-      "warning"
-    );
+  // Simpan identitas agar autoRegisterFcmTokenIfPermissionGranted di app.js tetap sinkron
+  try {
+    if (payload.userId) localStorage.setItem("sim_user_id", payload.userId);
+    if (payload.name) localStorage.setItem("sim_user_name", payload.name);
+  } catch (_) {}
+
+  if (typeof window.simRequestFcmEnable === "function") {
+    window.simRequestFcmEnable(payload);
     return;
   }
 
-  window.parent.postMessage({
+  // Fallback lewat event message ke halaman sendiri (ditangkap app.js)
+  window.postMessage({
     type: "SIM_FCM_ENABLE_REQUEST",
-    requestId: requestId,
-    payload: {
-      userId: userData?.username || userData?.name || "",
-      name: userData?.name || userData?.nama || userData?.username || "",
-      role: userData?.role || ""
-    }
-  }, "*");
-
-  Swal.fire({
-    title: "Meminta izin notifikasi",
-    text: "Jika browser menampilkan popup izin notifikasi, pilih Allow/Izinkan.",
-    icon: "info",
-    timer: 2500,
-    showConfirmButton: false
-  });
+    requestId: "fcm_" + Date.now(),
+    payload
+  }, window.location.origin);
 }
 
 window.addEventListener("message", function (event) {
@@ -45031,80 +43601,6 @@ function previewRaporMushafLink(
 }
   </script>
 
-  <script>
-    (function announceAppsScriptReady() {
-  /*
-   * Origin GitHub Pages.
-   * Gunakan origin saja, tanpa /SIM-ALQURAN-IBS/.
-   */
-  const WRAPPER_ORIGIN =
-    "https://miaauwcorp.github.io";
-
-  let readyMessageSent = false;
-
-  function sendReadyMessage() {
-    /*
-     * Pastikan pesan hanya dikirim satu kali.
-     */
-    if (readyMessageSent) {
-      return;
-    }
-
-    /*
-     * Saat Apps Script dibuka langsung,
-     * tidak ada wrapper yang perlu diberi pesan.
-     */
-    if (
-      !window.top ||
-      window.top === window
-    ) {
-      return;
-    }
-
-    readyMessageSent = true;
-
-    try {
-      /*
-       * Kirim langsung ke halaman GitHub paling atas.
-       * Jangan kirim ke window.parent karena parent
-       * merupakan iframe internal Google.
-       */
-      window.top.postMessage(
-        {
-          type: "SIM_GAS_IFRAME_READY",
-          app: "SIM_ALQURAN_IBS",
-          timestamp: Date.now()
-        },
-        WRAPPER_ORIGIN
-      );
-
-      console.log(
-        "Handshake Apps Script dikirim ke wrapper PWA."
-      );
-    } catch (error) {
-      readyMessageSent = false;
-
-      console.warn(
-        "Handshake Apps Script gagal dikirim:",
-        error
-      );
-    }
-  }
-
-  if (
-    document.readyState === "loading"
-  ) {
-    document.addEventListener(
-      "DOMContentLoaded",
-      sendReadyMessage,
-      { once: true }
-    );
-  } else {
-    sendReadyMessage();
-  }
-})();
-  </script>
-
   <style>
     #gemini-chat-widget[hidden],
     #gemini-chat-panel[hidden] {
@@ -48351,8 +46847,8 @@ async function editSetoranEntry(entry) {
       <div class="swal-mobile-form text-start">
         <input id="edit-tanggal" type="date" class="swal2-input" value="${commonValue(entry.tanggal)}">
         <input id="edit-muhafizh" class="swal2-input" placeholder="Muhafizh" value="${commonValue(entry.muhafizh)}">
-        <input id="edit-detail" class="swal2-input" placeholder="Hadits ke" value="${commonValue(entry.haditsKe)}">
-        <input id="edit-jumlah" type="number" min="1" step="1" class="swal2-input" placeholder="Jumlah hadits" value="${commonValue(entry.jumlahHadits || entry.halaman || 0)}">
+      <input id="edit-detail" class="swal2-input" placeholder="Hadits ke, contoh 1,3,5" value="${commonValue(entry.haditsKe)}" oninput="syncEditHaditsSelectionClient_(false)" onchange="syncEditHaditsSelectionClient_(true)">
+        <input id="edit-jumlah" type="number" min="1" step="1" class="swal2-input" placeholder="Jumlah hadits otomatis" value="${commonValue(entry.jumlahHadits || entry.halaman || 0)}" readonly>
         <input id="edit-nilai-angka" type="number" min="0" max="100" step="1" inputmode="numeric" class="swal2-input" placeholder="Nilai 0-100" value="${commonValue(initialNilai)}">
         <div id="edit-grade-preview" class="small mt-2 text-center"></div>
       </div>`
@@ -48390,7 +46886,10 @@ async function editSetoranEntry(entry) {
         );
       }
 
-      simUpdateEditGradePreviewPatch_();
+simUpdateEditGradePreviewPatch_();
+      if (isHadits && typeof syncEditHaditsSelectionClient_ === "function") {
+        syncEditHaditsSelectionClient_(true);
+      }
     },
     preConfirm: function () {
       var rawNilai = String(
@@ -48475,6 +46974,18 @@ async function editSetoranEntry(entry) {
 }
   </script>
 
+<script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+       navigator.serviceWorker
+          .register("./sw.js?v=" + (window.SIM_PWA_VERSION || "20261210-v33"))
+          .catch(function (err) {
+            console.warn("[SW] Gagal mendaftarkan Service Worker:", err);
+          });
+      });
+    }
+  </script>
+  <script type="module" src="./app.js?v=20261210-v33"></script>
 
 </body>
 
