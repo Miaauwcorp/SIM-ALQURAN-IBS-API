@@ -46975,9 +46975,9 @@ simUpdateEditGradePreviewPatch_();
   </script>
 
 <script>
-    if ("serviceWorker" in navigator) {
+   if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
-       navigator.serviceWorker
+        navigator.serviceWorker
           .register("./sw.js?v=" + (window.SIM_PWA_VERSION || "20261210-v33"))
           .catch(function (err) {
             console.warn("[SW] Gagal mendaftarkan Service Worker:", err);
@@ -46985,16 +46985,19 @@ simUpdateEditGradePreviewPatch_();
       });
     }
 
-    document.addEventListener("contextmenu", (e) => e.preventDefault());
-document.addEventListener("keydown", (e) => {
-  if (
-    e.key === "F12" ||
-    (e.ctrlKey && e.shiftKey && ["I", "J", "C"].includes(e.key.toUpperCase())) ||
-    (e.ctrlKey && e.key.toUpperCase() === "U")
-  ) {
-    e.preventDefault();
-  }
-});
+    // Blokir klik kanan & shortcut DevTools
+    document.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (
+        e.key === "F12" ||
+        (e.ctrlKey && e.shiftKey && ["I", "J", "C"].includes(e.key.toUpperCase())) ||
+        (e.ctrlKey && e.key.toUpperCase() === "U")
+      ) {
+        e.preventDefault();
+      }
+    });
   </script>
   <script type="module" src="./app.js?v=20261210-v33"></script>
 
